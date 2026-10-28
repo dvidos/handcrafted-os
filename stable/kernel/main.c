@@ -72,6 +72,7 @@ static void check_and_run_kshell(kernel_memory_map_t *kmm);
 
 static boot_info_t saved_multiboot_info;
 static kernel_memory_map_t kernel_mmap;
+// TODO: here, we should have a struct with pointers to all the subsystems (pmm, vmm, kheap, vfs, proc)
 
 
 void kernel_main(boot_info_t* boot)

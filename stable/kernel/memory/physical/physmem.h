@@ -15,6 +15,11 @@
 typedef struct pmm_allocator_t {
     phys_addr_t (*allocate_physical_page)();
     void (*free_physical_page)(phys_addr_t addr);
+
+    // phys_addr_t (*allocate)(page_allocator_t *self, size_t num_pages);
+    // error_t (*retain)(page_allocator_t *self, phys_addr_t page_address);
+    // error_t (*release)(page_allocator_t *self, phys_addr_t page_address);
+
 } pmm_allocator_t;
 
 
@@ -45,5 +50,3 @@ void pmm_data_formatter(log_write_stream_t *stream, va_list args);
 #define PAGE_SIZE                 4096
 #define INVALID_PAGE              0
 #define BYTES_TO_PAGES(bytes)     (((bytes) + PAGE_SIZE - 1) / PAGE_SIZE)
-
-extern struct pmm_ops pmm;

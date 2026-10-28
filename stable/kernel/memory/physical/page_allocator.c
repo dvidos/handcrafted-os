@@ -1,9 +1,9 @@
 #include "page_allocator.h"
-#include "../logger/logger.h"
-#include "../utils/panic.h"
-#include "../utils/assert.h"  // Added for unit tests
-#include "../klib/string.h" // Added for unit tests (memset, memcpy)
-#include "../memory/kheap/kheap.h" // Added for kmalloc/kfree
+#include "../../logger/logger.h"
+#include "../../utils/panic.h"
+#include "../../utils/assert.h"  // Added for unit tests
+#include "../../klib/string.h" // Added for unit tests (memset, memcpy)
+#include "../../memory/kheap/kheap.h" // Added for kmalloc/kfree
 
 MODULE("PG_ALLOC", LOG_LEVEL_INFO);
 
@@ -42,8 +42,8 @@ static void set_consecutive_pages_value(allocator_priv_data_t *data, size_t firs
         data->page_refs[first_page + i] = value;
 }
 
-static void set_region_ref_value(allocator_priv_data_t *data, region_t region, uint16_t value) {
-    set_consecutive_pages_value(data, ADDR_TO_PAGE_NO(region.base), SIZE_TO_NUM_PAGES(region.size), value);
+static void set_region_ref_value(allocator_priv_data_t *data, mem_t region, uint16_t value) {
+    set_consecutive_pages_value(data, ADDR_TO_PAGE_NO(region.addr), SIZE_TO_NUM_PAGES(region.size), value);
 }
 
 // -------------------------------------------------------------------
@@ -142,16 +142,16 @@ static page_allocator_t static_page_allocator = {
 
 page_allocator_t *create_page_allocator(
     uint64_t highest_memory_address,    // how much memory do we have? supporting up to 4GB
-    region_t allocator_workspace,       // inside kernel, predefined 2MB for counters, later identity mapped
-    region_t *available_regions,        // from BIOS discovery
+    mem_t allocator_workspace,       // inside kernel, predefined 2MB for counters, later identity mapped
+    mem_t *available_regions,        // from BIOS discovery
     size_t num_available_regions,
-    region_t *reserved_regions,         // kernel, etc
+    mem_t *reserved_regions,         // kernel, etc
     size_t num_reserved_regions
 ) {
     allocator_priv_data_t *data = &allocator_data;
 
     data->highest_memory_address = highest_memory_address;
-    data->page_refs = (void *)allocator_workspace.base;
+    data->page_refs = (void *)allocator_workspace.addr;
     data->num_pages = ADDR_TO_PAGE_NO(data->highest_memory_address);
     
     // ensure workspace area has enough space
@@ -200,9 +200,9 @@ static allocator_priv_data_t *get_priv_data(page_allocator_t *pa) {
 static page_allocator_t *create_test_allocator(
     void **out_mock_buffer, // Pointer to store the kmalloc'd buffer
     uint64_t highest_memory_address,
-    region_t *available_regions,
+    mem_t *available_regions,
     size_t num_available_regions,
-    region_t *reserved_regions,
+    mem_t *reserved_regions,
     size_t num_reserved_regions
 ) {
     // Allocate the mock workspace dynamically
@@ -211,7 +211,7 @@ static page_allocator_t *create_test_allocator(
     // Clear the mock workspace before each test
     memset(*out_mock_buffer, 0, MOCK_WORKSPACE_SIZE);
     
-    region_t allocator_workspace = { .base = (uintptr_t)*out_mock_buffer, .size = MOCK_WORKSPACE_SIZE };
+    mem_t allocator_workspace = { .addr = (uintptr_t)*out_mock_buffer, .size = MOCK_WORKSPACE_SIZE };
     page_allocator_t *pa = create_page_allocator(
         highest_memory_address,
         allocator_workspace,
@@ -240,12 +240,12 @@ static void test_initialization() {
 
     // Test with a simple setup
     uint64_t highest_mem = 4 * 1024 * 1024; // 4MB
-    region_t available[] = {
-        { .base = 0x1000, .size = 0x3000 }, // 3 pages
-        { .base = 0x8000, .size = 0x4000 }  // 4 pages
+    mem_t available[] = {
+        { .addr = 0x1000, .size = 0x3000 }, // 3 pages
+        { .addr = 0x8000, .size = 0x4000 }  // 4 pages
     };
-    region_t reserved[] = {
-        { .base = 0x2000, .size = 0x1000 }  // 1 page within available
+    mem_t reserved[] = {
+        { .addr = 0x2000, .size = 0x1000 }  // 1 page within available
     };
 
     page_allocator_t *pa = create_test_allocator(&mock_buffer, highest_mem, available, 2, reserved, 1);
@@ -278,9 +278,9 @@ static void test_allocate_single_page() {
 
     void *mock_buffer;
     uint64_t highest_mem = 4 * 1024 * 1024; // 4MB
-    region_t available[] = {
-        { .base = 0x1000, .size = 0x1000 }, // 1 page
-        { .base = 0x3000, .size = 0x2000 }  // 2 pages
+    mem_t available[] = {
+        { .addr = 0x1000, .size = 0x1000 }, // 1 page
+        { .addr = 0x3000, .size = 0x2000 }  // 2 pages
     };
     page_allocator_t *pa = create_test_allocator(&mock_buffer, highest_mem, available, 2, NULL, 0);
     allocator_priv_data_t *data = get_priv_data(pa);
@@ -305,8 +305,8 @@ static void test_allocate_multiple_pages() {
 
     void *mock_buffer;
     uint64_t highest_mem = 4 * 1024 * 1024; // 4MB
-    region_t available[] = {
-        { .base = 0x1000, .size = 0x8000 } // 8 pages
+    mem_t available[] = {
+        { .addr = 0x1000, .size = 0x8000 } // 8 pages
     };
     page_allocator_t *pa = create_test_allocator(&mock_buffer, highest_mem, available, 1, NULL, 0);
     allocator_priv_data_t *data = get_priv_data(pa);
@@ -340,8 +340,8 @@ static void test_retain_release_pages() {
 
     void *mock_buffer;
     uint64_t highest_mem = 4 * 1024 * 1024; // 4MB
-    region_t available[] = {
-        { .base = 0x1000, .size = 0x1000 } // 1 page
+    mem_t available[] = {
+        { .addr = 0x1000, .size = 0x1000 } // 1 page
     };
     page_allocator_t *pa = create_test_allocator(&mock_buffer, highest_mem, available, 1, NULL, 0);
     allocator_priv_data_t *data = get_priv_data(pa);
@@ -389,9 +389,9 @@ static void test_allocation_failure_exhaustion() {
 
     void *mock_buffer;
     uint64_t highest_mem = 0x3000; // 3 pages total (page 0 reserved)
-    region_t available[] = {
-        { .base = 0x1000, .size = 0x1000 }, // 1 page
-        { .base = 0x2000, .size = 0x1000 }  // 1 page
+    mem_t available[] = {
+        { .addr = 0x1000, .size = 0x1000 }, // 1 page
+        { .addr = 0x2000, .size = 0x1000 }  // 1 page
     };
     page_allocator_t *pa = create_test_allocator(&mock_buffer, highest_mem, available, 2, NULL, 0);
     allocator_priv_data_t *data = get_priv_data(pa);
@@ -430,8 +430,8 @@ static void test_wraparound_hint() {
 
     void *mock_buffer;
     uint64_t highest_mem = 0x8000; // 8 pages
-    region_t available[] = {
-        { .base = 0x1000, .size = 0x7000 } // 7 pages (0x1000 to 0x7000)
+    mem_t available[] = {
+        { .addr = 0x1000, .size = 0x7000 } // 7 pages (0x1000 to 0x7000)
     };
     page_allocator_t *pa = create_test_allocator(&mock_buffer, highest_mem, available, 1, NULL, 0);
     allocator_priv_data_t *data = get_priv_data(pa);

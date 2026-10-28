@@ -205,7 +205,6 @@ phys_addr_t pmm_allocate_physical_page() {
     if (page_no == 0)
         return 0; // not found
 
-
     mark_page_used(page_no);
     return address_of_page(page_no);
 }
