@@ -19,7 +19,7 @@ static error_t tty_driver_open(inode_t *n, int flags, open_file_t **file_handle)
     int dev_no = (int)n->inode_num;
     vconsole_t *vc = console_mgr_get_vconsole(dev_no);
     if (vc == NULL)
-        return ERR_BAD_ARGUMENT;
+        return ERR_INVALID_ARG;
 
     open_file_t *f = open_files.create(&tty_superblock, n, flags);
     f->driver_priv_data = vc;
@@ -32,7 +32,7 @@ static error_t tty_driver_close(open_file_t *file) {
     log_trace("tty_driver_close(minor=%d)", (int)file->inode.inode_num);
 
     if (file->driver_priv_data == NULL)
-        return ERR_BAD_ARGUMENT;
+        return ERR_INVALID_ARG;
     vconsole_t *vc = (vconsole_t *)file->driver_priv_data;
     vc->ops->puts(vc, "(line closing)\n");
 
@@ -44,7 +44,7 @@ static ssize_t tty_driver_read(open_file_t *file, void *buf, size_t len, off_t o
     log_trace("tty_driver_read(minor=%d, len=%u)", (int)file->inode.inode_num, len);
 
     if (file->driver_priv_data == NULL)
-        return ERR_BAD_ARGUMENT;
+        return ERR_INVALID_ARG;
     vconsole_t *vc = (vconsole_t *)file->driver_priv_data;
 
     int bytes = vc->ops->read(vc, buf, len);
@@ -56,7 +56,7 @@ static ssize_t tty_driver_write(open_file_t *file, const void *buf, size_t len, 
     log_trace("tty_driver_write(minor=%d, len=%u)", (int)file->inode.inode_num, len);
 
     if (file->driver_priv_data == NULL)
-        return ERR_BAD_ARGUMENT;
+        return ERR_INVALID_ARG;
     vconsole_t *vc = (vconsole_t *)file->driver_priv_data;
 
     vc->ops->write(vc, buf, len);
@@ -67,7 +67,7 @@ static error_t tty_driver_ioctl(open_file_t *file, uint32_t cmd, long arg) {
     log_trace("tty_driver_ioctl(cmd=%u, arg=%ld)", cmd, arg);
 
     if (file->driver_priv_data == NULL)
-        return ERR_BAD_ARGUMENT;
+        return ERR_INVALID_ARG;
     vconsole_t *vc = (vconsole_t *)file->driver_priv_data;
     error_t err = OK;
 

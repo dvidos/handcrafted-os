@@ -1,5 +1,6 @@
 #include "./include/ctypes.h"
 #include "./include/bits.h"
+#include "./include/macros.h"
 #include "utils/panic.h"
 #include "arch/gdt.h"
 #include "arch/idt.h"
@@ -248,13 +249,13 @@ static void populate_kernel_memory_map(boot_info_t *info, kernel_memory_map_t *k
     size_t size;
 
     // we need area for the pmm to store bitmaps etc, 4GB --> 1M pages --> 132kb -> 32 pages
-    size = ROUND_UP_4K(pmm_get_desired_work_area_size(kmm->machine_max_memory_address));
+    size = round_up_4k(pmm_get_desired_work_area_size(kmm->machine_max_memory_address));
     region = mem_region_kernel_other(addr, size, "pmm_data", REGION_USAGE_PMM_DATA);
     mem_regions_add(&kmm->regions, region);
     addr += region.size;
 
     // we need a few pages for pages mapping
-    size = ROUND_UP_4K(vmm_get_desired_work_area_size());
+    size = round_up_4k(vmm_get_desired_work_area_size());
     region = mem_region_kernel_other(addr, size, "vmm_data", REGION_USAGE_VMM_DATA);
     mem_regions_add(&kmm->regions, region);
     addr += region.size;
@@ -382,13 +383,16 @@ static void set_log_level_from_cmdline() {
 }
 
 static void check_and_run_unit_tests() {
-    bool tests_wanted = kcmd_has("unit_tests") || kcmd_has("tests");
-
-    // tests_wanted = true; // temporarily
+    bool tests_wanted;
+    #ifdef RUN_UNIT_TESTS
+        tests_wanted = true;
+    #else
+        tests_wanted = kcmd_has("unit_tests") || kcmd_has("tests");
+    #endif
 
     if (tests_wanted) {
-        #ifndef ENABLE_UNIT_TESTS
-            log_info("Unit tests requested, but not compiled in. ENABLE_UNIT_TESTS in config and rebuild");
+        #ifndef INCLUDE_UNIT_TESTS
+            log_info("Unit tests requested, but not compiled in. INCLUDE_UNIT_TESTS in config and rebuild");
             return;
         #endif
     } else {
@@ -396,8 +400,11 @@ static void check_and_run_unit_tests() {
         return;
     }
 
-#ifdef ENABLE_UNIT_TESTS
+#ifdef INCLUDE_UNIT_TESTS
     log_info("Running Unit Tests...");
+
+    extern void page_allocator_unit_tests();
+    page_allocator_unit_tests();
 
     extern void sfs_unit_tests();
     sfs_unit_tests();
@@ -408,12 +415,9 @@ static void check_and_run_unit_tests() {
     extern void bitmap_unit_tests();
     bitmap_unit_tests();
 
-    extern void page_allocator_unit_tests();
-    page_allocator_unit_tests();
-
 
     log_info("Finished Unit Tests...");
-#endif // ENABLE_UNIT_TESTS
+#endif // INCLUDE_UNIT_TESTS
 }
 
 static void check_and_run_kshell(kernel_memory_map_t *kmm) {

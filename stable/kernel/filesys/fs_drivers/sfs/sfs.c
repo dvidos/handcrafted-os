@@ -478,7 +478,7 @@ static error_t sfs_driver_mkdir(inode_t *parent, const char *name, inode_t *out)
     error_t err;
 
     if (is_name_reserved(name))
-        return traceable(ERR_INVALID_ARGS);
+        return traceable(ERR_INVALID_ARG);
     
     // find our inode entry
     stored_inode *parent_inode;
@@ -525,7 +525,7 @@ static error_t sfs_driver_rmdir(inode_t *parent, const char *name) {
     error_t err;
 
     if (is_name_reserved(name))
-        return traceable(ERR_INVALID_ARGS);
+        return traceable(ERR_INVALID_ARG);
     
     // find our container inode
     stored_inode *parent_inode;
@@ -571,7 +571,7 @@ static error_t sfs_driver_create(inode_t *parent, const char *name, int type, ui
     error_t err;
 
     if (name == NULL || strlen(name) == 0 || strchr(name, '/') != NULL || is_name_reserved(name))
-        return traceable(ERR_INVALID_ARGS);
+        return traceable(ERR_INVALID_ARG);
     
     // find our inode entry
     stored_inode *parent_inode;
@@ -615,7 +615,7 @@ static error_t sfs_driver_unlink(inode_t *parent, const char *name) {
     error_t err;
 
     if (is_name_reserved(name))
-        return traceable(ERR_INVALID_ARGS);
+        return traceable(ERR_INVALID_ARG);
     
     // find our container inode
     stored_inode *parent_inode;

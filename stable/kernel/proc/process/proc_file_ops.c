@@ -29,7 +29,7 @@ static int allocate_file_handle(process_t *proc, open_file_t *file, int target) 
         if (!is_valid_handle(proc, target))
             handle = target;
         else
-            handle = ERR_BAD_ARGUMENT;
+            handle = ERR_INVALID_ARG;
     }
 
     if (handle >= 0 && handle < MAX_FILE_HANDLES) {
@@ -48,7 +48,7 @@ static int release_file_handle(process_t *proc, int handle) {
         open_files.release(proc->file_handles[handle]);
         proc->file_handles[handle] = NULL;
     } else {
-        err = ERR_BAD_ARGUMENT;
+        err = ERR_INVALID_ARG;
     }
     mutex_release(&proc->process_lock);
 
@@ -68,7 +68,7 @@ int proc_open(process_t *proc, char *name, int flags) {
 int proc_read(process_t *proc, int handle, char *buffer, int length) {
     if (!is_valid_handle(proc, handle)) {
         log_warn("error proc pid %d, gave bad handle %d on read()", proc->pid, handle);
-        return ERR_BAD_ARGUMENT;
+        return ERR_INVALID_ARG;
     }
     return vfs_read(proc->file_handles[handle], buffer, length);
 }
@@ -78,7 +78,7 @@ int proc_write(process_t *proc, int handle, char *buffer, int length) {
 
     if (!is_valid_handle(proc, handle)) {
         log_warn("error proc pid %d, gave bad handle %d on write()", proc->pid, handle);
-        return ERR_BAD_ARGUMENT;
+        return ERR_INVALID_ARG;
     }
 
     return vfs_write(proc->file_handles[handle], buffer, length);
@@ -86,13 +86,13 @@ int proc_write(process_t *proc, int handle, char *buffer, int length) {
 
 int proc_seek(process_t *proc, int handle, int offset, int whence) {
     if (!is_valid_handle(proc, handle))
-        return ERR_BAD_ARGUMENT;
+        return ERR_INVALID_ARG;
     return vfs_seek(proc->file_handles[handle], offset, whence);
 }
 
 int proc_close(process_t *proc, int handle) {
     if (!is_valid_handle(proc, handle))
-        return ERR_BAD_ARGUMENT;
+        return ERR_INVALID_ARG;
     int err = vfs_close(proc->file_handles[handle]);
     if (err) return err;
 
@@ -115,20 +115,20 @@ int proc_opendir(process_t *proc, char *name) {
 
 int proc_readdir(process_t *proc, int handle, vfs_dirent_t *entry) {
     if (!is_valid_handle(proc, handle))
-        return ERR_BAD_ARGUMENT;
+        return ERR_INVALID_ARG;
     error_t err = vfs_readdir(proc->file_handles[handle], entry);
     return err;
 }
 
 int proc_rewinddir(process_t *proc, int handle) {
     if (!is_valid_handle(proc, handle))
-        return ERR_BAD_ARGUMENT;
+        return ERR_INVALID_ARG;
     return vfs_rewinddir(proc->file_handles[handle]);
 }
 
 int proc_closedir(process_t *proc, int handle) {
     if (!is_valid_handle(proc, handle))
-        return ERR_BAD_ARGUMENT;
+        return ERR_INVALID_ARG;
 
     int err = vfs_closedir(proc->file_handles[handle]);
     if (err) return err;
@@ -139,7 +139,7 @@ int proc_closedir(process_t *proc, int handle) {
 
 int proc_dup(process_t *proc, int fd) {
     if (!is_valid_handle(proc, fd))
-        return ERR_BAD_ARGUMENT;
+        return ERR_INVALID_ARG;
     
     int handle = allocate_file_handle(proc, proc->file_handles[fd], -1);
 

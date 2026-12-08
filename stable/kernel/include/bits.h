@@ -45,11 +45,6 @@
 #define SET_BIT_RANGE(value, hi_bit_no, lo_bit_no)   \
     (((value) & MASK64_OF((hi_bit_no)-(lo_bit_no)+1)) << (lo_bit_no))
 
-// useful in memory paging
-#define ROUND_UP_4K(number)      (((number) + 0xFFF) & ~0xFFF)
-#define ROUND_DOWN_4K(number)    (((number)        ) & ~0xFFF)
-
-
 
 
 #define SWAP_16(x)                  \

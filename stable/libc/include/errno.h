@@ -33,7 +33,7 @@ extern int *__errno_location(void);
 #define ENODEV    ERR_NO_DEVICE
 #define ENOTDIR   ERR_NOT_A_DIRECTORY
 #define EISDIR    ERR_IS_A_DIRECTORY
-#define EINVAL    ERR_BAD_ARGUMENT
+#define EINVAL    ERR_INVALID_ARG
 #define EMFILE    ERR_TOO_MANY_OPEN_FILES
 #define ENOTTY    ERR_NOT_A_TTY
 #define EFBIG     ERR_FILE_TOO_LARGE

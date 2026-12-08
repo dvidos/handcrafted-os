@@ -16,7 +16,7 @@ const char *strerror(error_t err) {
         CASE(ERR_NOT_IMPLEMENTED);
         CASE(ERR_NOT_PERMITTED);
         CASE(ERR_NOT_INITIALIZED);
-        CASE(ERR_BAD_ARGUMENT);
+        CASE(ERR_INVALID_ARG);
         CASE(ERR_BAD_VALUE);
         CASE(ERR_ALREADY_EXISTS);
         CASE(ERR_NO_DEVICE);
@@ -39,8 +39,8 @@ const char *strerror(error_t err) {
         CASE(ERR_OVERFLOWN);
         CASE(ERR_UNDERFLOW);
         CASE(ERR_BUSY);
-        CASE(ERR_INVALID_ARGS);
         CASE(ERR_NO_MEMORY);
+        CASE(ERR_MEM_MAX_SHARED);
         CASE(ERR_IO_ERROR);
         CASE(ERR_BAD_FILE);
         CASE(ERR_NO_CHILDREN);

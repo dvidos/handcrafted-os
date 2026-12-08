@@ -17,7 +17,7 @@ typedef struct {
 static error_t ram_disk_read(block_device_t *dev, uint64_t lba, uint32_t count, void *buffer) {
     ram_disk_priv_t *priv = (ram_disk_priv_t *)dev->priv_data;
     if (lba + count > priv->block_count) {
-        return traceable(ERR_INVALID_ARGS);
+        return traceable(ERR_INVALID_ARG);
     }
     memcpy(buffer, priv->buffer + lba * priv->block_size, count * priv->block_size);
     return OK;
@@ -26,7 +26,7 @@ static error_t ram_disk_read(block_device_t *dev, uint64_t lba, uint32_t count, 
 static error_t ram_disk_write(block_device_t *dev, uint64_t lba, uint32_t count, const void *buffer) {
     ram_disk_priv_t *priv = (ram_disk_priv_t *)dev->priv_data;
     if (lba + count > priv->block_count) {
-        return traceable(ERR_INVALID_ARGS);
+        return traceable(ERR_INVALID_ARG);
     }
     memcpy(priv->buffer + lba * priv->block_size, buffer, count * priv->block_size);
     return OK;

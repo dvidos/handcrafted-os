@@ -3,7 +3,7 @@
 #include "backed_cache.h"
 #include "string.h" // For memcpy, memset
 
-#ifdef ENABLE_UNIT_TESTS
+#ifdef INCLUDE_UNIT_TESTS
 
 MODULE("BCUT", LOG_LEVEL_INFO);
 
@@ -30,7 +30,7 @@ static error_t mock_backend_load(uint64_t key, void *obj_data, void *context) {
         log_error("Mock backend simulating load failure for key %llu", key);
         return ERR_IO_ERROR; // Simulate an I/O error
     }
-    if (key >= MOCK_BACKEND_DATA_SIZE) return ERR_INVALID_ARGS;
+    if (key >= MOCK_BACKEND_DATA_SIZE) return ERR_INVALID_ARG;
     
     // Simulate loading data
     memcpy(obj_data, mock_ctx->data[key], TEST_OBJ_SIZE);
@@ -46,7 +46,7 @@ static error_t mock_backend_write(uint64_t key, void *obj_data, void *context) {
         log_error("Mock backend simulating write failure for key %llu", key);
         return ERR_IO_ERROR; // Simulate an I/O error
     }
-    if (key >= MOCK_BACKEND_DATA_SIZE) return ERR_INVALID_ARGS;
+    if (key >= MOCK_BACKEND_DATA_SIZE) return ERR_INVALID_ARG;
 
     // Simulate writing data
     memcpy(mock_ctx->data[key], obj_data, TEST_OBJ_SIZE);
@@ -660,4 +660,4 @@ void backed_cache_unit_tests() {
 }
 
 
-#endif // ENABLE_UNIT_TESTS
+#endif // INCLUDE_UNIT_TESTS

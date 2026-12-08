@@ -50,7 +50,7 @@ static error_t vfs_flex_lookup(vfs_context_t *ctx, const char *path, bool lookup
     ASSERT(inod_out != NULL);
     ASSERT(name_out != NULL);
     if (path == NULL || *path == 0)
-        return traceable(ERR_BAD_ARGUMENT);
+        return traceable(ERR_INVALID_ARG);
 
     inode_t curr = inodes.empty();
     inode_t next = inodes.empty();
@@ -493,7 +493,7 @@ off_t vfs_seek(open_file_t *file, off_t offset, int whence) {
         case SEEK_SET: new_offset = offset; break;
         case SEEK_CUR: new_offset = file->offset + offset; break;
         case SEEK_END: new_offset = file->size + offset; break;
-        default: return traceable(ERR_BAD_ARGUMENT);
+        default: return traceable(ERR_INVALID_ARG);
     }
     if (new_offset < 0) new_offset = 0;
     // if (new_offset > (off_t)file->size) new_offset = (off_t)file->size;  <-- we allow seek past EOF

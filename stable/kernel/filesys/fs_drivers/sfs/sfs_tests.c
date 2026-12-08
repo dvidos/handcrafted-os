@@ -1,6 +1,6 @@
 #include "../../../../config.inc.h"
-#define ENABLE_UNIT_TESTS
-#ifdef ENABLE_UNIT_TESTS
+#define INCLUDE_UNIT_TESTS
+#ifdef INCLUDE_UNIT_TESTS
 
 
 
@@ -89,8 +89,8 @@ static error_t mock_dev_read(struct block_device *bdev, uint64_t lba, size_t n_l
     size_t offset = lba * mock_bdev->block_size;
     size_t bytes_to_read = n_lbas * mock_bdev->block_size;
 
-    if (lba >= mock_bdev->block_count) return ERR_INVALID_ARGS;
-    if (offset >= mock_bdev->size_bytes) return ERR_INVALID_ARGS;
+    if (lba >= mock_bdev->block_count) return ERR_INVALID_ARG;
+    if (offset >= mock_bdev->size_bytes) return ERR_INVALID_ARG;
 
     if (offset + bytes_to_read > mock_bdev->size_bytes) {
         bytes_to_read = mock_bdev->size_bytes - offset;
@@ -105,8 +105,8 @@ static error_t mock_dev_write(struct block_device *bdev, uint64_t lba, size_t n_
     size_t offset = lba * mock_bdev->block_size;
     size_t bytes_to_write = n_lbas * mock_bdev->block_size;
 
-    if (lba >= mock_bdev->block_count) return ERR_INVALID_ARGS;
-    if (offset >= mock_bdev->size_bytes) return ERR_INVALID_ARGS;
+    if (lba >= mock_bdev->block_count) return ERR_INVALID_ARG;
+    if (offset >= mock_bdev->size_bytes) return ERR_INVALID_ARG;
 
     if (offset + bytes_to_write > mock_bdev->size_bytes) {
         bytes_to_write = mock_bdev->size_bytes - offset;
@@ -1845,4 +1845,4 @@ void sfs_unit_tests() {
 }
 
 
-#endif // ENABLE_UNIT_TESTS
+#endif // INCLUDE_UNIT_TESTS

@@ -3,7 +3,7 @@
 #include "bitmap.h"
 #include "string.h" // For memset
 
-#ifdef ENABLE_UNIT_TESTS
+#ifdef INCLUDE_UNIT_TESTS
 
 MODULE("BMTST", LOG_LEVEL_INFO);
 
@@ -235,4 +235,4 @@ void bitmap_unit_tests() {
     log_info("All bitmap unit tests completed.");
 }
 
-#endif // ENABLE_UNIT_TESTS
+#endif // INCLUDE_UNIT_TESTS

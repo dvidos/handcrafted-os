@@ -15,7 +15,7 @@ char *strerror(int errnum) {
         case ERR_NOT_IMPLEMENTED:              return "Not implemented";
         case ERR_NOT_PERMITTED:                return "Not permitted";
         case ERR_NOT_INITIALIZED:              return "Not initialized";
-        case ERR_BAD_ARGUMENT:                 return "Bad argument";
+        case ERR_INVALID_ARG:                  return "Invalid argument";
         case ERR_BAD_VALUE:                    return "Bad value";
         case ERR_ALREADY_EXISTS:               return "Already exists";
         case ERR_NO_DEVICE:                    return "No device";
@@ -38,8 +38,8 @@ char *strerror(int errnum) {
         case ERR_OVERFLOWN:                    return "Overflown";
         case ERR_UNDERFLOW:                    return "Underflow";
         case ERR_BUSY:                         return "Busy";
-        case ERR_INVALID_ARGS:                 return "Invalid args";
         case ERR_NO_MEMORY:                    return "No memory";
+        case ERR_MEM_MAX_SHARED:               return "Memory already max shared";
         case ERR_IO_ERROR:                     return "Io error";
         case ERR_BAD_FILE:                     return "Bad file";
         case ERR_NO_CHILDREN:                  return "No children";

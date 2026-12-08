@@ -186,7 +186,7 @@ static error_t load_elf_header(open_file_t *f, elf32_header_t *header) {
 
 static error_t load_elf_program_header(open_file_t *f, elf32_header_t *elf_header, int entry_no, elf32_program_header_t *prog_header) {
     if (entry_no < 0 || entry_no >= elf_header->phnum)
-        return ERR_INVALID_ARGS;
+        return ERR_INVALID_ARG;
     
     off_t offset = elf_header->phoff + (entry_no * elf_header->phentsize);
     return load_elf_arbitrary_block(f, offset, sizeof(elf32_program_header_t), prog_header);

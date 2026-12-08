@@ -16,3 +16,8 @@
 #define BUG_ON(x)            do { if (x) BUG(#x);  } while(0)
 #define STATIC_ASSERT(x)     _Static_assert(x, #x)
 
+
+#define RUN_TEST(test_func) do { \
+    log_info("Running " #test_func "..."); \
+    test_func(); \
+} while (0)

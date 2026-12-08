@@ -26,7 +26,7 @@ error_t sfs_create_fs_mount_data(block_device_t *dev, sfs_mount_data **out) {
     // allocate and load superblock (via device, cache uses superblock)
     if (dev->block_size != sizeof(stored_superblock)) {
         log_error("Superblock size is %d, while device supports blocks of %d", sizeof(stored_superblock), dev->block_size);
-        err = ERR_INVALID_ARGS;
+        err = ERR_INVALID_ARG;
         goto error;
     }
     md->superblock = kmalloc(sizeof(stored_superblock));

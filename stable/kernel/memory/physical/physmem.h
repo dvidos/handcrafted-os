@@ -49,4 +49,3 @@ void pmm_data_formatter(log_write_stream_t *stream, va_list args);
 
 #define PAGE_SIZE                 4096
 #define INVALID_PAGE              0
-#define BYTES_TO_PAGES(bytes)     (((bytes) + PAGE_SIZE - 1) / PAGE_SIZE)

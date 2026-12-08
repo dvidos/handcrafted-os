@@ -51,7 +51,14 @@ typedef uintptr_t phys_addr_t;  // physical address. 32 bits -> 4 GB
 typedef uintptr_t virt_addr_t;  // virtual address. 32 bits -> 4 GB
 typedef uintptr_t page_dir_t;   // address of a page_directory, for CR3 register
 
+
 typedef struct mem {
     uintptr_t addr;
     size_t size;
 } mem_t;
+
+typedef struct mem_list { 
+    const mem_t *items;
+    size_t count;
+} mem_list_t;
+

@@ -16,7 +16,8 @@ GIT_HASH=$(git describe --dirty --always)  # very helpful for debugging
 DATE_BUILT=$(date "+%Y-%m-%d %H:%M")       # decorational mainly
 
 # compilation mode
-ENABLE_UNIT_TESTS=1   # set to 1 to include & execute unit tests
+INCLUDE_UNIT_TESTS=1   # set to 1 to include unit tests code
+RUN_UNIT_TESTS=1    # set to 1 to auto run unit tests at startup (otherwise set kernel cmd line)
 ENABLE_ASSERTIONS=1   # set to 1 for assertions to be exercised
 TRACE_RETURNS=1       # whether returned errors generate trace logs
 
@@ -61,8 +62,9 @@ PARTITION_1_SECTOR_COUNT=$(($DISK_IMAGE_SECTOR_COUNT - $PARTITION_1_FIRST_SECTOR
 # -------------------------------------------------
 
 echo Creating configuration included files...
-if [ "$ENABLE_UNIT_TESTS" = "1" ]; then ENABLE_UNIT_TESTS_DEFINITION="#define ENABLE_UNIT_TESTS"; fi
-if [ "$ENABLE_ASSERTIONS" = "1" ]; then ENABLE_ASSERTIONS_DEFINITION="#define ENABLE_ASSERTIONS"; fi
+if [ "$INCLUDE_UNIT_TESTS" = "1" ]; then INCLUDE_UNIT_TESTS_DEFINITION="#define INCLUDE_UNIT_TESTS"; fi
+if [ "$RUN_UNIT_TESTS" = "1"     ]; then RUN_UNIT_TESTS_DEFINITION="#define RUN_UNIT_TESTS"; fi
+if [ "$ENABLE_ASSERTIONS" = "1"  ]; then ENABLE_ASSERTIONS_DEFINITION="#define ENABLE_ASSERTIONS"; fi
 
 
 cat > config.inc.mk <<EOF
@@ -82,7 +84,8 @@ VERSION                   := $VERSION
 GIT_HASH                  := $GIT_HASH
 DATE_BUILT                := $DATE_BUILT
 TRACE_RETURNS             := $TRACE_RETURNS
-ENABLE_UNIT_TESTS         := $ENABLE_UNIT_TESTS
+INCLUDE_UNIT_TESTS        := $INCLUDE_UNIT_TESTS
+RUN_UNIT_TESTS            := $RUN_UNIT_TESTS
 ENABLE_ASSERTIONS         := $ENABLE_ASSERTIONS
 STAGE1_LOAD_ADDRESS       := $STAGE1_LOAD_ADDRESS
 STAGE1_STACK_TOP          := $STAGE1_STACK_TOP
@@ -115,7 +118,8 @@ cat > config.inc.h <<EOF
 #define GIT_HASH                  "$GIT_HASH"
 #define DATE_BUILT                "$DATE_BUILT"
 #define TRACE_RETURNS             $TRACE_RETURNS
-$ENABLE_UNIT_TESTS_DEFINITION
+$INCLUDE_UNIT_TESTS_DEFINITION
+$RUN_UNIT_TESTS_DEFINITION
 $ENABLE_ASSERTIONS_DEFINITION
 #define STAGE1_LOAD_ADDRESS       $STAGE1_LOAD_ADDRESS
 #define STAGE1_STACK_TOP          $STAGE1_STACK_TOP

@@ -15,23 +15,22 @@ typedef struct page_allocator page_allocator_t;
 struct page_allocator {
     // allocates contiguous pages, returns start address or zero.
     // initializes usage counter to 1
-    phys_addr_t (*allocate_pages)(page_allocator_t *self, size_t num_pages);
+    mem_t (*allocate)(page_allocator_t *self, size_t num_pages);
 
     // increases usage counter by 1, used by processes sharing memory page
-    error_t (*retain_page)(page_allocator_t *self, phys_addr_t page_address);
+    error_t (*retain)(page_allocator_t *self, mem_t region);
 
     // decreases counter by 1, if zero, page is back to allocatable
-    error_t (*release_page)(page_allocator_t *self, phys_addr_t page_address);
+    error_t (*release)(page_allocator_t *self, mem_t region);
 
     // allocator private data
     void *private_data;
 };
 
+size_t page_allocator_workspace_needed(uint64_t highest_memory_address);
 page_allocator_t *create_page_allocator(
-    uint64_t highest_memory_address,  // how much memory do we have? supporting up to 4GB
+    uint64_t highest_memory_address, // how much memory do we have? supporting up to 4GB
     mem_t allocator_workspace,       // inside kernel, predefined 2MB for counters, later identity mapped
-    mem_t *available_regions,        // from BIOS discovery
-    size_t num_available_regions,
-    mem_t *reserved_regions,         // kernel, etc
-    size_t num_reserved_regions
+    mem_list_t available_regions,   // from BIOS discovery
+    mem_list_t reserved_regions     // kernel, etc
 );

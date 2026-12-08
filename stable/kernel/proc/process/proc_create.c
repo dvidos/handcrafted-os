@@ -167,7 +167,7 @@ static error_t mem_region_copy_contents(mem_region_t *dest_reg, page_dir_t dest_
         phys_addr_t dest_paddr = vmm_resolve(dest_reg->address + i * vmm_page_size(), dest_pd);
         phys_addr_t src_paddr = vmm_resolve(src_reg->address + i * vmm_page_size(), src_pd);
         if (dest_paddr == 0 || src_paddr == 0)
-            return traceable(ERR_INVALID_ARGS);
+            return traceable(ERR_INVALID_ARG);
 
         vmm_physpg_copy(dest_paddr, src_paddr);
     }
