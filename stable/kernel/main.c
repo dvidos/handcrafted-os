@@ -2,6 +2,7 @@
 #include "./include/bits.h"
 #include "./include/macros.h"
 #include "utils/panic.h"
+#include "utils/assert.h"
 #include "arch/gdt.h"
 #include "arch/idt.h"
 #include "arch/pic.h"
@@ -20,7 +21,6 @@
 #include "klib/string.h"
 #include "debugging/kdebug.h"
 #include "debugging/kshell.h"
-#include "memory/physical/physmem.h"
 #include "memory/mem_region.h"
 
 #include "devices/devices.h"
@@ -63,7 +63,7 @@ MODULE("MAIN", LOG_LEVEL_INFO);
 
 
 static void print_stage2_boot_info(boot_info_t *info);
-static void initialize_physical_memory(boot_info_t *info, kernel_memory_map_t *kmm);
+static page_allocator_t *initialize_physical_memory(boot_info_t *info, kernel_memory_map_t *kmm);
 static mount_table_t *initialize_storage_and_file_systems();
 static void launch_initial_process(mount_table_t *mt, boot_info_t *boot);
 static void set_log_level_from_cmdline();
@@ -118,7 +118,7 @@ void kernel_main(boot_info_t* boot)
     init_real_time_clock(15);
 
     log_info("Initializing Physical Memory Manager...");
-    initialize_physical_memory(boot, kmm);
+    page_allocator_t *page_allocator = initialize_physical_memory(boot, kmm);
 
     log_info("Initializing Serial Port 1 for logging...");
     init_serial_port(0);
@@ -135,7 +135,7 @@ void kernel_main(boot_info_t* boot)
     log_info("Initializing virtual memory mapping...");
     region = mem_regions_find_by_usage(&kmm->regions, REGION_USAGE_VMM_DATA);
     if (region == NULL) panic("No mapping pages in kernel memory map");
-    vmm_initialize(kmm->reserved_start, kmm->reserved_end, region->address, region->size, pmm_get_pmm_allocator());
+    vmm_initialize(page_allocator, kmm->reserved_start, kmm->reserved_end, region->address, region->size);
     
     log_info("Enabling interrupts & NMI...");
     sti();
@@ -249,7 +249,8 @@ static void populate_kernel_memory_map(boot_info_t *info, kernel_memory_map_t *k
     size_t size;
 
     // we need area for the pmm to store bitmaps etc, 4GB --> 1M pages --> 132kb -> 32 pages
-    size = round_up_4k(pmm_get_desired_work_area_size(kmm->machine_max_memory_address));
+    // size = round_up_4k(pmm_get_desired_work_area_size(kmm->machine_max_memory_address));
+    size = round_up_4k(page_allocator_workspace_needed(kmm->machine_max_memory_address));
     region = mem_region_kernel_other(addr, size, "pmm_data", REGION_USAGE_PMM_DATA);
     mem_regions_add(&kmm->regions, region);
     addr += region.size;
@@ -266,27 +267,59 @@ static void populate_kernel_memory_map(boot_info_t *info, kernel_memory_map_t *k
     addr += region.size;
 }
 
-static void initialize_physical_memory(boot_info_t *info, kernel_memory_map_t *kmm) {
+static page_allocator_t *initialize_physical_memory(boot_info_t *info, kernel_memory_map_t *kmm) {
 
     populate_kernel_memory_map(info, kmm);
     log_info_fmt(kernel_memory_map_formatter, "", kmm);
     vmm_set_kernel_map_for_debugging(kmm);
 
-    // now we can initialize
     const mem_region_t *region = mem_regions_find_by_usage(&kmm->regions, REGION_USAGE_PMM_DATA);
     if (region == NULL) panic("No pmm area in kernel memory map");
-    pmm_initialize(kmm->machine_max_memory_address, region->address, region->size);
-    for (uint32_t i = 0; i < info->mem.count; i++) {
-        e820_memory_entry *entry = &info->mem.entries[i];
-        if (entry->type != MEMORY_TYPE_AVAILABLE)
-            continue;
-        
-        pmm_mark_region_system_available((phys_addr_t)entry->base, (size_t)entry->length);
-    }
-    pmm_mark_region_kernel_reserved(kmm->reserved_start, kmm->reserved_end - kmm->reserved_start);
-    pmm_finish_initialization();
 
-    log_info_fmt(pmm_data_formatter, "", NULL);
+    // // now we can initialize
+    // pmm_initialize(kmm->machine_max_memory_address, region->address, region->size);
+    // for (uint32_t i = 0; i < info->mem.count; i++) {
+    //     e820_memory_entry *entry = &info->mem.entries[i];
+    //     if (entry->type != MEMORY_TYPE_AVAILABLE)
+    //         continue;
+        
+    //     pmm_mark_region_system_available((phys_addr_t)entry->base, (size_t)entry->length);
+    // }
+    // pmm_mark_region_kernel_reserved(kmm->reserved_start, kmm->reserved_end - kmm->reserved_start);
+    // pmm_finish_initialization();
+
+    // log_info_fmt(pmm_data_formatter, "", NULL);
+
+    // . . . 
+
+    mem_t allocator_workspace = { .addr = region->address, .size = region->size };
+    mem_t kernel_reserved_items[] = {
+        { .addr = kmm->reserved_start, .size = kmm->reserved_end - kmm->reserved_start }
+    };
+    mem_list_t kernel_reserved_list = { .items = kernel_reserved_items, .count = array_len(kernel_reserved_items) };
+
+    // boot info has a max of 32 areas
+    mem_t system_available_items[32];
+    mem_list_t system_available_list = { .items = system_available_items, .count = 0 };
+    ASSERT(info->mem.count <= array_len(system_available_items));
+    for (size_t i = 0; i < info->mem.count; i++) {
+        e820_memory_entry *entry = &info->mem.entries[i];
+        mem_t *mem = &system_available_items[system_available_list.count];
+        if (entry->type == MEMORY_TYPE_AVAILABLE) {
+            mem->addr = entry->base;
+            mem->size = entry->length;
+            system_available_list.count++;
+        }
+    }
+    
+    page_allocator_t *allocator = create_page_allocator(
+        round_up_4k(kmm->machine_max_memory_address), 
+        allocator_workspace,
+        system_available_list,
+        kernel_reserved_list
+    );
+
+    return allocator;
 }
 
 static void print_stage2_boot_info(boot_info_t *info) {
@@ -399,12 +432,27 @@ static void check_and_run_unit_tests() {
         log_info("Unit tests not requested. Pass 'tests' to kernel cmd line to request");
         return;
     }
-
+    
 #ifdef INCLUDE_UNIT_TESTS
     log_info("Running Unit Tests...");
 
-    extern void page_allocator_unit_tests();
+    extern void page_allocator_unit_tests(); 
     page_allocator_unit_tests();
+
+    extern void recursive_map_window_unit_tests(); 
+    recursive_map_window_unit_tests();
+
+    extern void physical_page_ops_unit_tests(); 
+    physical_page_ops_unit_tests();
+
+    extern void paging_control_unit_tests(); 
+    paging_control_unit_tests();
+
+    extern void page_table_access_unit_tests(); 
+    page_table_access_unit_tests();
+
+    extern void memory_mapper_unit_tests(); 
+    memory_mapper_unit_tests();
 
     extern void sfs_unit_tests();
     sfs_unit_tests();

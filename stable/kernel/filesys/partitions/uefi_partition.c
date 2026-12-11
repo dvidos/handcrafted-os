@@ -2,7 +2,6 @@
 #include "../utils/panic.h"
 #include "../logger/logger.h"
 #include "../klib/string.h"
-#include "../memory/physical/physmem.h"
 #include "../memory/kheap/kheap.h"
 #include "../../devices/block/partition_block_device.h"
 #include "../../devices/devices.h"

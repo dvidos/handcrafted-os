@@ -39,7 +39,7 @@ void vmm_page_fault_handler(interrupt_frame_t *frame) {
     log_warn("Page Fault (#%d):", page_fault_num);
     log_warn("   CS 0x%08x (0x%x is kernel, 0x%x is user)", frame->cs, KERNEL_CODE_SEGMENT, USER_CODE_SEGMENT);
     log_warn("  EIP 0x%08x (addr2line -f -e ./kernel/kernel.elf 0x%x)", eip, eip);
-    log_warn("  CR3 0x%08x (0x%x is kernel)", cr3, kinfo.page_directory);
+    log_warn("  CR3 0x%08x", cr3);
     log_warn("  CR2 0x%08x address space: %s", addr, mem_area);
     log_warn("  err 0x%08x", error_code);
     log_warn("      - P: %s", IS_BIT(error_code, 0) ? "page protection" : "page missing");

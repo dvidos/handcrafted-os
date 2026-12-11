@@ -1,7 +1,6 @@
 #pragma once
 #include "../include/ctypes.h"
 #include "../include/uapi/errors.h"
-#include "../memory/physical/physmem.h"
 #include "../memory/mem_region.h"
 
 

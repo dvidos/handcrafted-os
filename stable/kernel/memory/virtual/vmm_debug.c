@@ -17,22 +17,22 @@ static void *vmm_diags_page_map(phys_addr_t p_target) {
     // no locks here, to allow logger to see things
     // uses a dedicated mapping page of the kernel, to avoid messing with current state
 
-    int pd_idx = page_dir_index(kinfo.diags_page_addr);
-    int pt_idx = page_table_index(kinfo.diags_page_addr);
+    int pd_idx = page_dir_index(vmm_get_diags_page_addr());
+    int pt_idx = page_table_index(vmm_get_diags_page_addr());
     
     uint32_t entry = pt_entry_of(p_target, false, false, true);
     rmw_set_pt_entry(pd_idx, pt_idx, entry);
-    vmm_invalidate_cached_address(kinfo.diags_page_addr);
+    vmm_invalidate_cached_address(vmm_get_diags_page_addr());
 
-    return (void *)kinfo.diags_page_addr;
+    return (void *)vmm_get_diags_page_addr();
 }
 
 static void vmm_diags_page_unmap() {
-    int pd_idx = page_dir_index(kinfo.diags_page_addr);
-    int pt_idx = page_table_index(kinfo.diags_page_addr);
+    int pd_idx = page_dir_index(vmm_get_diags_page_addr());
+    int pt_idx = page_table_index(vmm_get_diags_page_addr());
     
     rmw_set_pt_entry(pd_idx, pt_idx, 0);
-    vmm_invalidate_cached_address(kinfo.diags_page_addr);
+    vmm_invalidate_cached_address(vmm_get_diags_page_addr());
 }
 
 static uint32_t vmm_diags_page_get_pd_entry(uint32_t requested_pd, int index) {
@@ -115,7 +115,7 @@ static void formatter_got_mapping(log_write_stream_t *stream, struct _pd_group *
 }
 
 static uint32_t formatter_retrieve_pd_entry(bool is_current_pd, uint32_t requested_pd, int index) {
-    if (!kinfo.paging_enabled) {
+    if (!vmm_is_paging_enabled()) {
         // since paging not enable, direct access to pointer
         return ((uint32_t *)requested_pd)[index];
     } else if (is_current_pd) {
@@ -130,7 +130,7 @@ static uint32_t formatter_retrieve_pd_entry(bool is_current_pd, uint32_t request
 static uint32_t formatter_get_pt_address(bool is_current_pd, uint32_t pd_value, int pd_index) {
     ASSERT(pd_index >= 0 && pd_index < 1024);
 
-    if (!kinfo.paging_enabled) {
+    if (!vmm_is_paging_enabled()) {
         // we support direct pointer access
         return entry_get_address(pd_value);
     } else if (is_current_pd) {
@@ -147,7 +147,7 @@ void vmm_pagedir_log_formatter(log_write_stream_t *stream, va_list args) {
     struct _pd_group grp;
     ASSERT(requested_pd != 0);
 
-    bool is_current_pd = kinfo.paging_enabled && (requested_pd == vmm_get_current_page_dir());
+    bool is_current_pd = vmm_is_paging_enabled() && (requested_pd == vmm_get_current_page_dir());
     bool wrote_rmw_header = false;
 
     formatter_group_print(stream, NULL, false, NULL); // header

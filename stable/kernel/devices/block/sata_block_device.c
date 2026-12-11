@@ -1,7 +1,6 @@
 #include "../../include/bits.h"
 #include "../../utils/panic.h"
 #include "../../klib/string.h"
-#include "../../memory/physical/physmem.h"
 #include "../../memory/virtual/vmm.h"
 #include "../../memory/kheap/kheap.h"
 #include "../../logger/logger.h"
@@ -528,7 +527,7 @@ static void rebase_port(HBA_PORT *port) {
      * A total of: 9472 bytes, rounded up to 3 pages of 4K => 12288
      */
     int port_memory_size = 12288;
-    phys_addr_t port_memory_addr = pmm_allocate_consecutive_pages(port_memory_size);
+    phys_addr_t port_memory_addr = vmm_allocate_consecutive_physical_pages(port_memory_size);
     if (!port_memory_addr)
         panic("Cannot allocate 12K for SATA drive");
     // map the memory so we can access it

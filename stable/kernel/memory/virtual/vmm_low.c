@@ -45,15 +45,15 @@ static bool pg2_used = false;
 
 
 static void *_low_mount_internal(virt_addr_t v_window, phys_addr_t p_target) {
-    ASSERT(kinfo.paging_enabled);
+    ASSERT(vmm_is_paging_enabled());
     ASSERT(vmm_is_page_aligned(v_window));
     ASSERT(vmm_is_page_aligned(p_target));
-    ASSERT(v_window == kinfo.work_page1_addr || v_window == kinfo.work_page2_addr);
+    ASSERT(v_window == vmm_get_work_page1_addr() || v_window == vmm_get_work_page2_addr());
 
-    if (v_window == kinfo.work_page1_addr) trace_map(__func__, p_target, 1);
-    if (v_window == kinfo.work_page2_addr) trace_map(__func__, p_target, 2);
-    if (v_window == kinfo.work_page1_addr && pg1_used) { trace_dump(); panic("stopping due to re-entrance"); }
-    if (v_window == kinfo.work_page2_addr && pg2_used) { trace_dump(); panic("stopping due to re-entrance"); }
+    if (v_window == vmm_get_work_page1_addr()) trace_map(__func__, p_target, 1);
+    if (v_window == vmm_get_work_page2_addr()) trace_map(__func__, p_target, 2);
+    if (v_window == vmm_get_work_page1_addr() && pg1_used) { trace_dump(); panic("stopping due to re-entrance"); }
+    if (v_window == vmm_get_work_page2_addr() && pg2_used) { trace_dump(); panic("stopping due to re-entrance"); }
 
     int pd_idx = page_dir_index(v_window);
     int pt_idx = page_table_index(v_window);
@@ -63,16 +63,16 @@ static void *_low_mount_internal(virt_addr_t v_window, phys_addr_t p_target) {
     rmw_set_pt_entry(pd_idx, pt_idx, entry);
     vmm_invalidate_cached_address(v_window);
 
-    if (v_window == kinfo.work_page1_addr) pg1_used = true;
-    if (v_window == kinfo.work_page2_addr) pg2_used = true;
+    if (v_window == vmm_get_work_page1_addr()) pg1_used = true;
+    if (v_window == vmm_get_work_page2_addr()) pg2_used = true;
 
     return (void *)v_window;
 }
 
 static void *_low_unmount_internal(virt_addr_t v_window) {
-    ASSERT(kinfo.paging_enabled);
+    ASSERT(vmm_is_paging_enabled());
     ASSERT(vmm_is_page_aligned(v_window));
-    ASSERT(v_window == kinfo.work_page1_addr || v_window == kinfo.work_page2_addr);
+    ASSERT(v_window == vmm_get_work_page1_addr() || v_window == vmm_get_work_page2_addr());
 
     int pd_idx = page_dir_index(v_window);
     int pt_idx = page_table_index(v_window);
@@ -82,10 +82,10 @@ static void *_low_unmount_internal(virt_addr_t v_window) {
     rmw_set_pt_entry(pd_idx, pt_idx, entry);
     vmm_invalidate_cached_address(v_window);
 
-    if (v_window == kinfo.work_page1_addr) pg1_used = false;
-    if (v_window == kinfo.work_page2_addr) pg2_used = false;
-    if (v_window == kinfo.work_page1_addr) trace_unmap(1);
-    if (v_window == kinfo.work_page2_addr) trace_unmap(2);
+    if (v_window == vmm_get_work_page1_addr()) pg1_used = false;
+    if (v_window == vmm_get_work_page2_addr()) pg2_used = false;
+    if (v_window == vmm_get_work_page1_addr()) trace_unmap(1);
+    if (v_window == vmm_get_work_page2_addr()) trace_unmap(2);
 
     return (void *)v_window;
 }
@@ -96,8 +96,8 @@ static void *_low_unmount_internal(virt_addr_t v_window) {
 
 void vmm_physpg_clear(phys_addr_t paddr) {
 
-    memset(_low_mount_internal(kinfo.work_page1_addr, paddr), 0, vmm_page_size());
-    _low_unmount_internal(kinfo.work_page1_addr);
+    memset(_low_mount_internal(vmm_get_work_page1_addr(), paddr), 0, vmm_page_size());
+    _low_unmount_internal(vmm_get_work_page1_addr());
 
 }
 
@@ -105,8 +105,8 @@ void vmm_physpg_read(phys_addr_t paddr, size_t offset, void *buffer, size_t size
 
     offset = min(offset, vmm_page_size());
     size = min(size, vmm_page_size() - offset);
-    memcpy(buffer, _low_mount_internal(kinfo.work_page1_addr, paddr) + offset, size);
-    _low_unmount_internal(kinfo.work_page1_addr);
+    memcpy(buffer, _low_mount_internal(vmm_get_work_page1_addr(), paddr) + offset, size);
+    _low_unmount_internal(vmm_get_work_page1_addr());
 
 }
 
@@ -114,16 +114,16 @@ void vmm_physpg_write(phys_addr_t paddr, size_t offset, void *buffer, size_t siz
 
     offset = min(offset, vmm_page_size());
     size = min(size, vmm_page_size() - offset);
-    memcpy(_low_mount_internal(kinfo.work_page1_addr, paddr) + offset, buffer, size);
-    _low_unmount_internal(kinfo.work_page1_addr);
+    memcpy(_low_mount_internal(vmm_get_work_page1_addr(), paddr) + offset, buffer, size);
+    _low_unmount_internal(vmm_get_work_page1_addr());
 
 }
 
 uint32_t vmm_physpg_get_entry(phys_addr_t paddr, int index) {
 
     index = clamp(index, 0, 1023);
-    uint32_t entry = ((uint32_t *)_low_mount_internal(kinfo.work_page1_addr, paddr))[index];
-    _low_unmount_internal(kinfo.work_page1_addr);
+    uint32_t entry = ((uint32_t *)_low_mount_internal(vmm_get_work_page1_addr(), paddr))[index];
+    _low_unmount_internal(vmm_get_work_page1_addr());
 
     return entry;
 }
@@ -131,18 +131,18 @@ uint32_t vmm_physpg_get_entry(phys_addr_t paddr, int index) {
 void vmm_physpg_set_entry(phys_addr_t paddr, int index, uint32_t value) {
 
     index = clamp(index, 0, 1023);
-    ((uint32_t *)_low_mount_internal(kinfo.work_page1_addr, paddr))[index] = value;
-    _low_unmount_internal(kinfo.work_page1_addr);
+    ((uint32_t *)_low_mount_internal(vmm_get_work_page1_addr(), paddr))[index] = value;
+    _low_unmount_internal(vmm_get_work_page1_addr());
 
 }
 
 void vmm_physpg_copy(phys_addr_t pdest, virt_addr_t psource) {
 
-    void *vdest = _low_mount_internal(kinfo.work_page1_addr, pdest);
-    void *vsource = _low_mount_internal(kinfo.work_page2_addr, psource);
+    void *vdest = _low_mount_internal(vmm_get_work_page1_addr(), pdest);
+    void *vsource = _low_mount_internal(vmm_get_work_page2_addr(), psource);
     memcpy(vdest, vsource, vmm_page_size());
-    _low_unmount_internal(kinfo.work_page1_addr);
-    _low_unmount_internal(kinfo.work_page2_addr);
+    _low_unmount_internal(vmm_get_work_page1_addr());
+    _low_unmount_internal(vmm_get_work_page2_addr());
 
 }
 
@@ -157,7 +157,7 @@ error_t rmw_map_page(virt_addr_t vaddr, phys_addr_t paddr, bool user, bool writa
 
     if (!entry_is_present(pd_entry)) {
         // allocate new, attach etc
-        phys_addr_t new_pt_paddr = pmm_allocate_physical_page();
+        phys_addr_t new_pt_paddr = vmm_allocate_physical_page();
         if (new_pt_paddr == 0) { err = ERR_NO_MEMORY; goto exit; }
 
         pd_entry = pd_entry_of(new_pt_paddr, user, writable, true);

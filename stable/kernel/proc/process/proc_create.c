@@ -67,7 +67,7 @@ static error_t physical_pages_bulk_allocate(int num_pages, phys_addr_t **address
 
     bool failed = false;
     for (int page = 0; page < num_pages; page++) {
-        phys_addr_t addr = pmm_allocate_physical_page();
+        phys_addr_t addr = vmm_allocate_physical_page();
         if (addr == 0) { failed = true; break; }
         arr[page] = addr;
     }
@@ -75,7 +75,7 @@ static error_t physical_pages_bulk_allocate(int num_pages, phys_addr_t **address
     if (failed) {
         for (int page = 0; page < num_pages; page++)
             if (arr[page])
-                pmm_free_physical_page(arr[page]);
+                vmm_free_physical_page(arr[page]);
         kfree(arr);
         return traceable(ERR_NO_MEMORY);
     }
@@ -91,7 +91,7 @@ static error_t physical_pages_bulk_release(phys_addr_t *addresses_arr, int num_p
 
     for (int page = 0; page < num_pages; page++) {
         if (addresses_arr[page])
-            pmm_free_physical_page(addresses_arr[page]);
+            vmm_free_physical_page(addresses_arr[page]);
     }
 
     kfree(addresses_arr);
@@ -137,7 +137,7 @@ static error_t mem_region_unmap_and_release(mem_region_t *reg, page_dir_t page_d
 
         vmm_unmap_page_from_other_pd(vaddr, page_dir);
         if (paddr != 0)
-            pmm_free_physical_page(paddr);
+            vmm_free_physical_page(paddr);
         
         vaddr += vmm_page_size();
     }

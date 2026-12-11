@@ -1,7 +1,6 @@
 #pragma once
 #include "../include/ctypes.h"
 #include "../include/uapi/errors.h"
-#include "./physical/physmem.h"
 #include "../klib/string.h"
 #include "../logger/logger.h"
 

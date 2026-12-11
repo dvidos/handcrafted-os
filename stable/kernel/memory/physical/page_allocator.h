@@ -15,13 +15,13 @@ typedef struct page_allocator page_allocator_t;
 struct page_allocator {
     // allocates contiguous pages, returns start address or zero.
     // initializes usage counter to 1
-    mem_t (*allocate)(page_allocator_t *self, size_t num_pages);
+    phys_addr_t (*allocate)(page_allocator_t *self, size_t num_pages);
 
     // increases usage counter by 1, used by processes sharing memory page
-    error_t (*retain)(page_allocator_t *self, mem_t region);
+    error_t (*retain)(page_allocator_t *self, phys_addr_t addr, size_t num_pages);
 
     // decreases counter by 1, if zero, page is back to allocatable
-    error_t (*release)(page_allocator_t *self, mem_t region);
+    error_t (*release)(page_allocator_t *self, phys_addr_t addr, size_t num_pages);
 
     // allocator private data
     void *private_data;

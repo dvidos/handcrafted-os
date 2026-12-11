@@ -3,7 +3,6 @@
 #include "../devices.h"
 #include "../pci/pci_device.h"
 #include "../memory/kheap/kheap.h"
-#include "../memory/physical/physmem.h"
 #include "../logger/logger.h"
 #include "../drivers/timer.h"
 #include "../klib/string.h"

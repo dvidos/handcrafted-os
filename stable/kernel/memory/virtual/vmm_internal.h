@@ -5,7 +5,6 @@
 #include "../../utils/assert.h"
 #include "../../include/bits.h"
 #include "../../arch/gdt.h"
-#include "../../memory/physical/physmem.h"
 #include "../../memory/kheap/kheap.h"
 #include "../../memory/kernel_memory_map.h"
 #include "../../memory/mem_region.h"
@@ -20,12 +19,11 @@ MODULE("VMM", LOG_LEVEL_INFO);
 
 
 
-
 // this to be included in every page directory we create,
 // so that kernel structures and code are always available.
-struct kinfo {
-    pmm_allocator_t *phys_allocator;
-
+typedef struct vmm_private_data {
+    page_allocator_t *page_allocator;
+    
     bool paging_enabled;
     page_dir_t page_directory; 
 
@@ -48,10 +46,7 @@ struct kinfo {
 
     lock_t work_pages_lock;
 
-};
-
-extern struct kinfo kinfo;
-
+} vmm_private_data_t;
 
 // ------------------------------------------------------------
 

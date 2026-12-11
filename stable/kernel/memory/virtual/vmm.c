@@ -3,7 +3,6 @@
 #include "../utils/assert.h"
 #include "../include/bits.h"
 #include "../arch/gdt.h"
-#include "../physical/physmem.h"
 #include "vmm.h"
 #include "../kernel_memory_map.h"
 #include "../utils/panic.h"
@@ -13,26 +12,27 @@
 #include "../arch/cpu.h"
 #include "../klib/string.h"
 #include "../memory/mem_region.h"
+#include "../memory/physical/page_allocator.h"
 
 #include "vmm_internal.h"
 
-struct kinfo kinfo;
+
+static vmm_private_data_t vmm_data;
 
 static void vmm_create_kernel_page_directory_using_mapping_pages(page_dir_t kernel_pd, virt_addr_t start_addr, virt_addr_t end_addr);
 static bool vmm_address_owned_by_kernel(virt_addr_t vaddr);
 
 // -------------------------------------------------------------
 
-
 static phys_addr_t vmm_allocate_kernel_mapping_page() {
-    mutex_acquire(&kinfo.work_pages_lock);
-    if (kinfo.mapping_pages_allocated >= kinfo.mapping_pages_count)
-        panic("Cannot allocate any more mapping pages, exhausted all %d of them", kinfo.mapping_pages_count);
+    mutex_acquire(&vmm_data.work_pages_lock);
+    if (vmm_data.mapping_pages_allocated >= vmm_data.mapping_pages_count)
+        panic("Cannot allocate any more mapping pages, exhausted all %d of them", vmm_data.mapping_pages_count);
     
-    phys_addr_t page = kinfo.mapping_pages_addr + kinfo.mapping_pages_allocated * vmm_page_size();
-    kinfo.mapping_pages_allocated++;
+    phys_addr_t page = vmm_data.mapping_pages_addr + vmm_data.mapping_pages_allocated * vmm_page_size();
+    vmm_data.mapping_pages_allocated++;
 
-    mutex_release(&kinfo.work_pages_lock);
+    mutex_release(&vmm_data.work_pages_lock);
     return page;
 }
 
@@ -41,39 +41,38 @@ size_t vmm_get_desired_work_area_size() {
     return (1 + 2 + 32 + 32) * vmm_page_size();
 }
 
-void vmm_initialize(phys_addr_t kernel_reserved_area_start, phys_addr_t kernel_reserved_area_end, phys_addr_t utility_pages_addr, size_t utility_pages_size, 
-                    pmm_allocator_t *phys_allocator) {
+void vmm_initialize(page_allocator_t *page_allocator,
+                    phys_addr_t kernel_reserved_area_start, phys_addr_t kernel_reserved_area_end, phys_addr_t utility_pages_addr, size_t utility_pages_size) {
     log_trace("vmm_initialize(kstart=0x%x, kend=0x%x, uaddr=0x%x, usize=%d)", kernel_reserved_area_start, kernel_reserved_area_end, utility_pages_addr, utility_pages_size);
 
-    ASSERT(phys_allocator != NULL);
     ASSERT(kernel_reserved_area_end > kernel_reserved_area_start);
     ASSERT(utility_pages_addr > 0);
     ASSERT(vmm_is_page_aligned(utility_pages_size));
     ASSERT(vmm_round_down(utility_pages_size) / vmm_page_size() >= 4);
 
-    memset(&kinfo, 0, sizeof(kinfo));
-    kinfo.phys_allocator = phys_allocator; // continue this.
+    memset(&vmm_data, 0, sizeof(vmm_data));
 
-    kinfo.reserved_area_start = kernel_reserved_area_start;
-    kinfo.reserved_area_end = kernel_reserved_area_end;
-    kinfo.mapping_pages_addr = utility_pages_addr;
-    kinfo.mapping_pages_count = utility_pages_size / vmm_page_size();;
+    vmm_data.page_allocator = page_allocator;
+    vmm_data.reserved_area_start = kernel_reserved_area_start;
+    vmm_data.reserved_area_end = kernel_reserved_area_end;
+    vmm_data.mapping_pages_addr = utility_pages_addr;
+    vmm_data.mapping_pages_count = utility_pages_size / vmm_page_size();;
 
-    kinfo.page_directory = vmm_allocate_kernel_mapping_page();
-    kinfo.work_page1_addr = vmm_allocate_kernel_mapping_page();
-    kinfo.work_page2_addr = vmm_allocate_kernel_mapping_page();
-    kinfo.diags_page_addr = vmm_allocate_kernel_mapping_page();
-    log_debug("kernel page_dir=0x%x, work_page1=0x%x, work_page2=0x%x, diags_page=%p", kinfo.page_directory, kinfo.work_page1_addr, kinfo.work_page2_addr, kinfo.diags_page_addr);
+    vmm_data.page_directory = vmm_allocate_kernel_mapping_page();
+    vmm_data.work_page1_addr = vmm_allocate_kernel_mapping_page();
+    vmm_data.work_page2_addr = vmm_allocate_kernel_mapping_page();
+    vmm_data.diags_page_addr = vmm_allocate_kernel_mapping_page();
+    log_debug("kernel page_dir=0x%x, work_page1=0x%x, work_page2=0x%x, diags_page=%p", vmm_data.page_directory, vmm_data.work_page1_addr, vmm_data.work_page2_addr, vmm_data.diags_page_addr);
 
     // create a page directory for kernel.
-    vmm_create_kernel_page_directory_using_mapping_pages(kinfo.page_directory, kinfo.reserved_area_start, kinfo.reserved_area_end);
-    log_debug("after creating kernel page directory, %d mapping pages allocated of %d total", kinfo.mapping_pages_allocated, kinfo.mapping_pages_count);
+    vmm_create_kernel_page_directory_using_mapping_pages(vmm_data.page_directory, vmm_data.reserved_area_start, vmm_data.reserved_area_end);
+    log_debug("after creating kernel page directory, %d mapping pages allocated of %d total", vmm_data.mapping_pages_allocated, vmm_data.mapping_pages_count);
     
     // log_debug_hex((void *)kinfo.page_directory, 16 * 4, 0);
-    log_info_fmt(vmm_pagedir_log_formatter, "kmap:", kinfo.page_directory);
+    log_info_fmt(vmm_pagedir_log_formatter, "kmap:", vmm_data.page_directory);
 
     // now enable paging (fingers crossed!)
-    vmm_set_page_directory_register(kinfo.page_directory);
+    vmm_set_page_directory_register(vmm_data.page_directory);
     vmm_enable_paging();
 }
 
@@ -126,14 +125,14 @@ static void vmm_create_kernel_page_directory_using_mapping_pages(page_dir_t kern
 }
 
 virt_addr_t vmm_get_kernel_area_end() {
-    ASSERT(kinfo.reserved_area_end != 0);
-    return kinfo.reserved_area_end;
+    ASSERT(vmm_data.reserved_area_end != 0);
+    return vmm_data.reserved_area_end;
 }
 
 static bool vmm_address_owned_by_kernel(virt_addr_t vaddr) {
-    if (vaddr >= kinfo.reserved_area_start && vaddr < kinfo.reserved_area_end)
+    if (vaddr >= vmm_data.reserved_area_start && vaddr < vmm_data.reserved_area_end)
         return true;
-    if (mem_regions_contains(&kinfo.extra_identity_mappings, vaddr))
+    if (mem_regions_contains(&vmm_data.extra_identity_mappings, vaddr))
         return true;
 
     return false;
@@ -171,6 +170,7 @@ void vmm_unmap_page_from_current_pd(virt_addr_t virtual_addr) {
 
 error_t vmm_map_page_to_other_pd(virt_addr_t virtual_addr, virt_addr_t physical_addr, bool user_accessible, bool write_enable, page_dir_t page_dir) {
     log_trace("vmm_map_page_to_other_pd(virt=0x%x, phys=0x%x, page_dir=0x%x)", virtual_addr, physical_addr, page_dir);
+    
 
     int index;
     uint32_t entry;
@@ -188,7 +188,7 @@ error_t vmm_map_page_to_other_pd(virt_addr_t virtual_addr, virt_addr_t physical_
         if (page_dir == vmm_get_kernel_page_directory()) {
             page_table_paddr = vmm_allocate_kernel_mapping_page();
         } else {
-            page_table_paddr = pmm_allocate_physical_page();
+            page_table_paddr = vmm_allocate_physical_page();
         }
         if (page_table_paddr == 0)
             return ERR_NO_MEMORY;
@@ -238,21 +238,49 @@ error_t vmm_map_mem_io(virt_addr_t start_addr, size_t size, page_dir_t page_dir_
 
     // this is for a device, so mark accordingly
     log_info("vmm_map_mem_io(start=0x%x, size=%d, page_dir=0x%x)", start_addr, size, page_dir_addr);
-    mem_regions_add(&kinfo.extra_identity_mappings, mem_region_of(start_addr, size, REGION_WRITE_ENABLE));
+    mem_regions_add(&vmm_data.extra_identity_mappings, mem_region_of(start_addr, size, REGION_WRITE_ENABLE));
     return OK;
 }
 
 
 
 page_dir_t vmm_get_kernel_page_directory() {
-    return kinfo.page_directory;
+    return vmm_data.page_directory;
 }
+
+void vmm_mark_paging_enabled() {
+    vmm_data.paging_enabled = true;
+}
+bool vmm_is_paging_enabled() {
+    return vmm_data.paging_enabled;
+}
+virt_addr_t vmm_get_diags_page_addr() {
+    return vmm_data.diags_page_addr;
+}
+virt_addr_t vmm_get_work_page1_addr() {
+    return vmm_data.work_page1_addr;
+}
+virt_addr_t vmm_get_work_page2_addr() {
+    return vmm_data.work_page2_addr;
+}
+phys_addr_t vmm_allocate_physical_page() {
+    return vmm_data.page_allocator->allocate(vmm_data.page_allocator, 1);
+}
+phys_addr_t vmm_allocate_consecutive_physical_pages(size_t total_bytes) {
+    total_bytes = round_up_4k(total_bytes);
+    size_t num_pages = total_bytes / PAGE_SIZE;
+    return vmm_data.page_allocator->allocate(vmm_data.page_allocator, num_pages);
+}
+error_t vmm_free_physical_page(phys_addr_t addr) {
+    return vmm_data.page_allocator->release(vmm_data.page_allocator, addr, 1);
+}
+
 
 // allocates and creates a new page directory
 page_dir_t vmm_create_user_page_directory() {
-    ASSERT(kinfo.paging_enabled); // we rely on this
+    ASSERT(vmm_data.paging_enabled); // we rely on this
 
-    page_dir_t page_dir = pmm_allocate_physical_page();
+    page_dir_t page_dir = vmm_allocate_physical_page();
     if (page_dir == 0)
         return 0;
 
@@ -260,7 +288,7 @@ page_dir_t vmm_create_user_page_directory() {
     vmm_physpg_clear(page_dir);
 
     log_trace("copying kernel PDE entries to new page_directory");
-    vmm_physpg_copy(page_dir, kinfo.page_directory);
+    vmm_physpg_copy(page_dir, vmm_data.page_directory);
 
     // map page directory to last 4MB of physical memory, so it can be accessed anytime
     vmm_physpg_set_entry(page_dir, 1023, pd_entry_of(page_dir, true, false, true));
@@ -274,13 +302,13 @@ error_t vmm_allocate_memory_range_this_pd(virt_addr_t virt_addr_start, virt_addr
 
     // this is called by sbrk(), so user process
     for (virt_addr_t virt_addr = virt_addr_start; virt_addr < virt_addr_end; virt_addr += 4096) {
-        virt_addr_t phys_page_addr = pmm_allocate_physical_page();
+        virt_addr_t phys_page_addr = vmm_allocate_physical_page();
         if (phys_page_addr == 0)
             return ERR_NO_MEMORY;
         
         error_t err = rmw_map_page(virt_addr, phys_page_addr, true, true);
         if (err) {
-            pmm_free_physical_page(phys_page_addr);
+            vmm_free_physical_page(phys_page_addr);
             return err;
         }
     }
@@ -296,10 +324,6 @@ void vmm_destroy_user_page_directory(page_dir_t page_dir_address) {
     // log_info_fmt(mem_regions_formatter, "kmapping", &kinfo.extra_identity_mappings);
     // log_info("Pd to be destroyed");
     // log_info_fmt(vmm_pagedir_log_formatter, "pd destr", page_dir_address);
-
-    if (!pmm_is_page_used(page_dir_address)) {
-        log_error("vmm_destroy(): pd is not allocated on pmm");
-    }
 
     // free linked tables and pages 
     uint32_t entry;
@@ -325,27 +349,16 @@ void vmm_destroy_user_page_directory(page_dir_t page_dir_address) {
             if (phys_page_address == 0 || vmm_address_owned_by_kernel(phys_page_address))
                 continue;
 
-            if (!pmm_is_page_used(phys_page_address)) {
-                log_warn("vmm_destroy(): final page at 0x%08x is not allocated on pmm", phys_page_address);
-                continue;
-            }
-            pmm_free_physical_page((phys_addr_t)phys_page_address);
+            vmm_free_physical_page((phys_addr_t)phys_page_address);
         }
         
-        if (!pmm_is_page_used(page_table_address)) {
-            log_warn("vmm_destroy(): PT page at 0x%08x is not allocated on pmm", page_table_address);
-            continue;
-        }
-        pmm_free_physical_page((phys_addr_t)page_table_address);
+        vmm_free_physical_page((phys_addr_t)page_table_address);
     }
 
     // we can now free the page directory itself
-    if (pmm_is_page_used(page_dir_address))
-        pmm_free_physical_page((phys_addr_t)page_dir_address);
-    else
-        log_warn("vmm_destroy(): PD at 0x%08x is not allocated on pmm", page_dir_address);
-
+    vmm_free_physical_page((phys_addr_t)page_dir_address);
 }
 
 // --------------------------------------------------------------
+
 

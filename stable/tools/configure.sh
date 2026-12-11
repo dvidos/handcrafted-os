@@ -17,9 +17,9 @@ DATE_BUILT=$(date "+%Y-%m-%d %H:%M")       # decorational mainly
 
 # compilation mode
 INCLUDE_UNIT_TESTS=1   # set to 1 to include unit tests code
-RUN_UNIT_TESTS=1    # set to 1 to auto run unit tests at startup (otherwise set kernel cmd line)
-ENABLE_ASSERTIONS=1   # set to 1 for assertions to be exercised
-TRACE_RETURNS=1       # whether returned errors generate trace logs
+RUN_UNIT_TESTS=0       # set to 1 to auto run unit tests at startup (otherwise set kernel cmd line)
+ENABLE_ASSERTIONS=1    # set to 1 for assertions to be exercised
+TRACE_RETURNS=1        # whether returned errors generate trace logs
 
 # support subsystems on/off, for easier debugging, smaller sizes etc.
 SUPPORT_GUI=1

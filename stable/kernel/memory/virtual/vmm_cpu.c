@@ -54,7 +54,7 @@ void vmm_enable_paging() {
         : "eax" // garbled registers
     );
 
-    kinfo.paging_enabled = true;
+    vmm_mark_paging_enabled();
 }
 
 void vmm_disable_paging() {

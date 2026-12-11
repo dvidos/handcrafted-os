@@ -5,7 +5,6 @@
 #include "../proc/process/process.h"
 #include "../proc/elf_reader.h"
 #include "../memory/virtual/vmm.h"
-#include "../memory/physical/physmem.h"
 #include "../memory/mem_regions.h"
 #include "../memory/mem_region.h"
 #include "../memory/kernel_memory_map.h"

@@ -2,7 +2,7 @@
 #define _VIRTMEM_H
 
 #include "../../include/ctypes.h"
-#include "../../memory/physical/physmem.h"
+#include "../../memory/physical/page_allocator.h"
 #include "../../memory/mem_region.h"
 #include "../../memory/mem_regions.h"
 #include "../../memory/kernel_memory_map.h"
@@ -22,7 +22,8 @@ static inline uint32_t vmm_page_offset(uint32_t address)       { return address 
 
 // initialize virtual memory paging.
 size_t vmm_get_desired_work_area_size();
-void vmm_initialize(phys_addr_t kernel_reserved_area_start, phys_addr_t kernel_reserved_area_end, phys_addr_t utility_pages_addr, size_t utility_pages_size, pmm_allocator_t *phys_allocator);
+void vmm_initialize(page_allocator_t *page_allocator,
+                    phys_addr_t kernel_reserved_area_start, phys_addr_t kernel_reserved_area_end, phys_addr_t utility_pages_addr, size_t utility_pages_size);
 
 // used for loading processes and fork()
 virt_addr_t vmm_get_kernel_area_end();
@@ -59,7 +60,14 @@ void vmm_disable_paging();
 void vmm_set_page_directory_register(page_dir_t address);
 page_dir_t vmm_get_current_page_dir();
 
-
+void vmm_mark_paging_enabled();
+bool vmm_is_paging_enabled();
+virt_addr_t vmm_get_diags_page_addr();
+virt_addr_t vmm_get_work_page1_addr();
+virt_addr_t vmm_get_work_page2_addr();
+phys_addr_t vmm_allocate_physical_page();
+phys_addr_t vmm_allocate_consecutive_physical_pages(size_t total_bytes);
+error_t vmm_free_physical_page(phys_addr_t addr);
 
 // allocates and creates a new page directory
 page_dir_t vmm_create_user_page_directory();

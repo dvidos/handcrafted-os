@@ -2,11 +2,11 @@
 #include "../../include/macros.h"
 #include "../../logger/logger.h"
 #include "../../utils/panic.h"
-#include "../../utils/assert.h"  // Added for unit tests
-#include "../../klib/string.h" // Added for unit tests (memset, memcpy)
-#include "../../memory/kheap/kheap.h" // Added for kmalloc/kfree
+#include "../../utils/assert.h"
+#include "../../klib/string.h"
 
 MODULE("PG_ALLOC", LOG_LEVEL_INFO);
+
 
 typedef struct page_allocator_data {
     uint64_t highest_memory_address;
@@ -94,14 +94,15 @@ static inline void set_mem_list_counter_value(page_allocator_data_t *data, mem_l
 
 // -------------------------------------------------------------------
 
-static mem_t page_allocator_allocate(page_allocator_t *self, size_t num_pages) {
+static phys_addr_t page_allocator_allocate(page_allocator_t *self, size_t num_pages) {
     // allocates contiguous pages, returns start address or zero.
     // initializes usage counter to 1
+    ASSERT(self != NULL && self->private_data != NULL);
     page_allocator_data_t *data = (page_allocator_data_t *)self->private_data;
     uint32_t first_page_no = 0;
 
     if (num_pages == 0 || num_pages > data->num_pages)
-        return (mem_t){ 0, 0};
+        return 0;
 
     size_t upper_bound = data->num_pages - num_pages + 1;
     for (size_t p = data->next_allocation_hint; p < upper_bound; p++) {
@@ -124,7 +125,7 @@ static mem_t page_allocator_allocate(page_allocator_t *self, size_t num_pages) {
 
     // maybe we failed to find something
     if (first_page_no == 0)
-        return (mem_t){ 0, 0 };
+        return 0;
 
     // mark pages
     set_consecutive_pages_value(data, first_page_no, num_pages, 1);
@@ -134,14 +135,14 @@ static mem_t page_allocator_allocate(page_allocator_t *self, size_t num_pages) {
     if (data->next_allocation_hint >= data->num_pages)
         data->next_allocation_hint = 1; // Wrap around to start if end reached
 
-    return (mem_t){ PAGE_NO_TO_ADDR(first_page_no), num_pages * PAGE_SIZE };
+    return PAGE_NO_TO_ADDR(first_page_no);
 }
 
-static error_t page_allocator_retain(page_allocator_t *self, mem_t memory) {
+static error_t page_allocator_retain(page_allocator_t *self, phys_addr_t addr, size_t num_pages) {
     // increases usage counter by 1, used by processes sharing memory page
+    ASSERT(self != NULL && self->private_data != NULL);
     page_allocator_data_t *data = (page_allocator_data_t *)self->private_data;
-    uint32_t first_page_no = ADDR_TO_PAGE_NO(memory.addr);
-    size_t num_pages = SIZE_TO_NUM_PAGES(memory.size);
+    uint32_t first_page_no = ADDR_TO_PAGE_NO(addr);
 
     if (first_page_no == 0 || num_pages == 0)
         return ERR_INVALID_ARG;
@@ -155,15 +156,15 @@ static error_t page_allocator_retain(page_allocator_t *self, mem_t memory) {
     uint16_t *ptr = page_counter_ptr(data, first_page_no);
     while (remain-- > 0) {
         if (*ptr == COUNTER_SYSTEM_UNAVAILABLE) {
-            log_error("Asked to retain a memory with a system reserved page, mem={%u, %u}", memory.addr, memory.size);
+            log_error("Asked to retain a memory with a system reserved page, addr=0x%x, num_pages=%u", addr, num_pages);
             return ERR_INVALID_ARG;
         }
         if (*ptr == COUNTER_KERNEL_RESERVED) {
-            log_error("Asked to retain a memory with a kernel reserved page, mem={%u, %u}", memory.addr, memory.size);
+            log_error("Asked to retain a memory with a kernel reserved page, addr=0x%x, num_pages=%u", addr, num_pages);
             return ERR_INVALID_ARG;
         }
         if (*ptr == COUNTER_FREE) {
-            log_error("Asked to retain a memory with a free page, mem={%u, %u}", memory.addr, memory.size);
+            log_error("Asked to retain a memory with a free page, addr=0x%x, num_pages=%u", addr, num_pages);
             return ERR_INVALID_ARG;
         }
         if (*ptr == COUNTER_MAX_SHARED)
@@ -183,11 +184,11 @@ static error_t page_allocator_retain(page_allocator_t *self, mem_t memory) {
     return OK;
 }
 
-static error_t page_allocator_release(page_allocator_t *self, mem_t memory) {
+static error_t page_allocator_release(page_allocator_t *self, phys_addr_t addr, size_t num_pages) {
     // decreases usage counter by 1, used by processes sharing memory page
+    ASSERT(self != NULL && self->private_data != NULL);
     page_allocator_data_t *data = (page_allocator_data_t *)self->private_data;
-    uint32_t first_page_no = ADDR_TO_PAGE_NO(memory.addr);
-    size_t num_pages = SIZE_TO_NUM_PAGES(memory.size);
+    uint32_t first_page_no = ADDR_TO_PAGE_NO(addr);
 
     if (first_page_no == 0 || num_pages == 0)
         return ERR_INVALID_ARG;
@@ -201,15 +202,15 @@ static error_t page_allocator_release(page_allocator_t *self, mem_t memory) {
     uint16_t *ptr = page_counter_ptr(data, first_page_no);
     while (remain-- > 0) {
         if (*ptr == COUNTER_SYSTEM_UNAVAILABLE) {
-            log_error("Asked to release a memory with a system reserved page, mem={%u, %u}", memory.addr, memory.size);
+            log_error("Asked to release a memory with a system reserved page, addr=0x%x, num_pages=%u", addr, num_pages);
             return ERR_INVALID_ARG;
         }
         if (*ptr == COUNTER_KERNEL_RESERVED) {
-            log_error("Asked to release a memory with a kernel reserved page, mem={%u, %u}", memory.addr, memory.size);
+            log_error("Asked to release a memory with a kernel reserved page, addr=0x%x, num_pages=%u", addr, num_pages);
             return ERR_INVALID_ARG;
         }
         if (*ptr == COUNTER_FREE) {
-            log_error("Asked to release a memory with an already free page, mem={%u, %u}", memory.addr, memory.size);
+            log_error("Asked to release a memory with an already free page, addr=0x%x, num_pages=%u", addr, num_pages);
             return ERR_INVALID_ARG;
         }
 
@@ -371,15 +372,13 @@ static void test_allocate_single_page() {
 
     init_test_allocator(&allocator, &data, MEM_LIST(available), MEM_LIST_EMPTY());
 
-    mem_t mem1 = allocator.allocate(&allocator, 1);
-    ASSERT(mem1.addr == 0x1000);
-    ASSERT(mem1.size == PAGE_SIZE);
+    phys_addr_t addr = allocator.allocate(&allocator, 1);
+    ASSERT(addr == 0x1000);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 1);
     ASSERT(data.next_allocation_hint == ADDR_TO_PAGE_NO(0x1000) + 1);
 
-    mem_t mem2 = allocator.allocate(&allocator, 1);
-    ASSERT(mem2.addr == 0x3000); // Should skip 0x2000 as it's not marked available
-    ASSERT(mem2.size == PAGE_SIZE);
+    addr = allocator.allocate(&allocator, 1);
+    ASSERT(addr == 0x3000); // Should skip 0x2000 as it's not marked available
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x3000)] == 1);
     ASSERT(data.next_allocation_hint == ADDR_TO_PAGE_NO(0x3000) + 1);
 }
@@ -395,26 +394,23 @@ static void test_allocate_multiple_pages() {
     init_test_allocator(&allocator, &data, MEM_LIST(available), MEM_LIST_EMPTY());
 
     // Allocate 3 contiguous pages
-    mem_t mem = allocator.allocate(&allocator, 3);
-    ASSERT(mem.addr == 0x1000);
-    ASSERT(mem.size == 3 * PAGE_SIZE);
+    phys_addr_t addr = allocator.allocate(&allocator, 3);
+    ASSERT(addr == 0x1000);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 1);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x2000)] == 1);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x3000)] == 1);
     ASSERT(data.next_allocation_hint == ADDR_TO_PAGE_NO(0x3000) + 1);
 
     // Allocate another 2 contiguous pages
-    mem = allocator.allocate(&allocator, 2);
-    ASSERT(mem.addr == 0x4000);
-    ASSERT(mem.size == 2 * PAGE_SIZE);
+    addr = allocator.allocate(&allocator, 2);
+    ASSERT(addr == 0x4000);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x4000)] == 1);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x5000)] == 1);
     ASSERT(data.next_allocation_hint == ADDR_TO_PAGE_NO(0x5000) + 1);
 
     // Try to allocate 4 pages (should fail as only 1 contiguous page left)
-    mem = allocator.allocate(&allocator, 4);
-    ASSERT(mem.addr == 0);
-    ASSERT(mem.size == 0);
+    addr = allocator.allocate(&allocator, 4);
+    ASSERT(addr == 0);
 }
 
 // Test case 4: Retain and Release pages
@@ -427,41 +423,39 @@ static void test_retain_release_pages() {
 
     init_test_allocator(&allocator, &data, MEM_LIST(available), MEM_LIST_EMPTY());
 
-    mem_t mem = allocator.allocate(&allocator, 1);
-    ASSERT(mem.addr == 0x1000);
+    phys_addr_t addr = allocator.allocate(&allocator, 1);
+    ASSERT(addr == 0x1000);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 1);
 
     // Retain page
-    ASSERT(allocator.retain(&allocator, mem) == OK);
+    ASSERT(allocator.retain(&allocator, addr, 1) == OK);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 2);
 
     // Retain again
-    ASSERT(allocator.retain(&allocator, mem) == OK);
+    ASSERT(allocator.retain(&allocator, addr, 1) == OK);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 3);
 
     // Release page
-    ASSERT(allocator.release(&allocator, mem) == OK);
+    ASSERT(allocator.release(&allocator, addr, 1) == OK);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 2);
 
     // Release again (should still be allocated)
-    ASSERT(allocator.release(&allocator, mem) == OK);
+    ASSERT(allocator.release(&allocator, addr, 1) == OK);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 1);
 
     // Release one more time (should become free)
-    ASSERT(allocator.release(&allocator, mem) == OK);
+    ASSERT(allocator.release(&allocator, addr, 1) == OK);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == COUNTER_FREE);
 
     // Attempt to release an already free page
-    ASSERT(allocator.release(&allocator, mem) == ERR_INVALID_ARG);
+    ASSERT(allocator.release(&allocator, addr, 1) == ERR_INVALID_ARG);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == COUNTER_FREE);
 
     // Attempt to retain a reserved page (page 0)
-    mem = (mem_t){ .addr = 0, .size = 0x1000 };
-    ASSERT(allocator.retain(&allocator, mem) == ERR_INVALID_ARG);
+    ASSERT(allocator.retain(&allocator, 0, 1) == ERR_INVALID_ARG);
 
     // Attempt to release an invalid page address (out of bounds)
-    mem = (mem_t){ .addr = PAGE_NO_TO_ADDR(data.num_pages + 1), .size = 0x1000 };
-    ASSERT(allocator.release(&allocator, mem) == ERR_INVALID_ARG);
+    ASSERT(allocator.release(&allocator, PAGE_NO_TO_ADDR(data.num_pages + 1), 1) == ERR_INVALID_ARG);
 }
 
 // Test case 5: Allocation Failure and Exhaustion
@@ -476,33 +470,32 @@ static void test_allocation_failure_exhaustion() {
     init_test_allocator(&allocator, &data, MEM_LIST(available), MEM_LIST_EMPTY());
 
     // Allocate first page
-    mem_t mem1 = allocator.allocate(&allocator, 1);
-    ASSERT(mem1.addr == 0x1000);
+    phys_addr_t addr1 = allocator.allocate(&allocator, 1);
+    ASSERT(addr1 == 0x1000);
 
     // Allocate second page
-    mem_t mem2 = allocator.allocate(&allocator, 1);
-    ASSERT(mem2.addr == 0x2000);
+    phys_addr_t addr2 = allocator.allocate(&allocator, 1);
+    ASSERT(addr2 == 0x2000);
 
     // Try to allocate one more page (should fail, no more free pages)
-    mem_t mem3 = allocator.allocate(&allocator, 1);
-    ASSERT(mem3.addr == 0);
-    ASSERT(mem3.size == 0);
+    phys_addr_t addr3 = allocator.allocate(&allocator, 1);
+    ASSERT(addr3 == 0);
 
     // Release addr1, then try to allocate
-    ASSERT(allocator.release(&allocator, mem1) == OK);
-    mem3 = allocator.allocate(&allocator, 1);
-    ASSERT(mem3.addr == mem1.addr); // Should re-allocate the freed page
+    ASSERT(allocator.release(&allocator, addr1, 1) == OK);
+    addr3 = allocator.allocate(&allocator, 1);
+    ASSERT(addr3 == addr1); // Should re-allocate the freed page
 
     // Release addr2
-    ASSERT(allocator.release(&allocator, mem2) == OK);
+    ASSERT(allocator.release(&allocator, addr2, 1) == OK);
 
     // Allocate 2 contiguous pages (should fail as only 2 single pages are free, non-contiguous)
-    mem3 = allocator.allocate(&allocator, 2);
-    ASSERT(mem3.addr == 0);
+    addr3 = allocator.allocate(&allocator, 2);
+    ASSERT(addr3 == 0);
 
     // Allocate 1 page (should succeed at 0x2000)
-    mem3 = allocator.allocate(&allocator, 1);
-    ASSERT(mem3.addr == 0x2000);
+    addr3 = allocator.allocate(&allocator, 1);
+    ASSERT(addr3 == 0x2000);
 }
 
 // Test case 6: Wraparound and Hint behavior
@@ -516,8 +509,8 @@ static void test_wraparound_hint() {
     init_test_allocator(&allocator, &data, MEM_LIST(available), MEM_LIST_EMPTY());
 
     // Allocate some pages at the start
-    mem_t mem1 = allocator.allocate(&allocator, 2); // 0x1000, 0x2000 allocated
-    ASSERT(mem1.addr == 0x1000);
+    phys_addr_t addr1 = allocator.allocate(&allocator, 2); // 0x1000, 0x2000 allocated
+    ASSERT(addr1 == 0x1000);
     ASSERT(data.next_allocation_hint == ADDR_TO_PAGE_NO(0x2000) + 1);
 
     // Reserve pages in the middle
@@ -525,32 +518,32 @@ static void test_wraparound_hint() {
     data.page_counters[ADDR_TO_PAGE_NO(0x5000)] = COUNTER_KERNEL_RESERVED;
 
     // Allocate 1 page. Hint is at 0x3000 (page 3). Should find 0x3000.
-    mem_t mem2 = allocator.allocate(&allocator, 1);
-    ASSERT(mem2.addr == 0x3000);
+    phys_addr_t addr2 = allocator.allocate(&allocator, 1);
+    ASSERT(addr2 == 0x3000);
     ASSERT(data.next_allocation_hint == ADDR_TO_PAGE_NO(0x3000) + 1);
 
     // Now all pages from 0x1000 to 0x3000 are allocated.
     // 0x4000, 0x5000 are reserved.
     // Free pages are 0x6000, 0x7000.
     // Hint is after 0x3000. It should find 0x6000.
-    mem2 = allocator.allocate(&allocator, 1);
-    ASSERT(mem2.addr == 0x6000);
+    addr2 = allocator.allocate(&allocator, 1);
+    ASSERT(addr2 == 0x6000);
     ASSERT(data.next_allocation_hint == ADDR_TO_PAGE_NO(0x6000) + 1);
 
     // Now release 0x1000. Hint is past it. Should find 0x7000 first from hint.
-    ASSERT(allocator.release(&allocator, mem1) == OK);
-    mem1 = allocator.allocate(&allocator, 1); // 0x7000 is next free from hint.
+    ASSERT(allocator.release(&allocator, addr1, 1) == OK);
+    addr1 = allocator.allocate(&allocator, 1); // 0x7000 is next free from hint.
                             // The logic for find_next_free in page_allocator.c
                             // iterates from next_allocation_hint first, then wraps around.
                             // So it will find 0x7000 first, then 0x1000.
-    ASSERT(mem1.addr == 0x7000);
+    ASSERT(addr1 == 0x7000);
     ASSERT(data.next_allocation_hint == ADDR_TO_PAGE_NO(0x7000) + 1);
 
     // Now all pages from 0x1000 to 0x3000 are allocated (except 0x1000 just freed).
     // All other available pages are now allocated (0x2000, 0x3000, 0x6000, 0x7000)
     // Try to allocate 1 page, should find 0x1000 via wraparound.
-    mem1 = allocator.allocate(&allocator, 1);
-    ASSERT(mem1.addr == 0x1000);
+    addr1 = allocator.allocate(&allocator, 1);
+    ASSERT(addr1 == 0x1000);
     ASSERT(data.next_allocation_hint == ADDR_TO_PAGE_NO(0x1000) + 1);
 }
 
@@ -565,17 +558,15 @@ static void test_zero_size_and_boundary_requests() {
     init_test_allocator(&allocator, &data, MEM_LIST(available), MEM_LIST_EMPTY());
 
     // Zero-page allocation should fail cleanly
-    mem_t zero_alloc = allocator.allocate(&allocator, 0);
-    ASSERT(zero_alloc.addr == 0);
-    ASSERT(zero_alloc.size == 0);
+    phys_addr_t zero_alloc = allocator.allocate(&allocator, 0);
+    ASSERT(zero_alloc == 0);
 
-    mem_t mem = allocator.allocate(&allocator, 1);
-    ASSERT(mem.addr == 0x1000);
+    phys_addr_t addr = allocator.allocate(&allocator, 1);
+    ASSERT(addr == 0x1000);
 
     // Zero-size retain/release should fail without modifying counter
-    mem_t zero_size_mem = { .addr = mem.addr, .size = 0 };
-    ASSERT(allocator.retain(&allocator, zero_size_mem) == ERR_INVALID_ARG);
-    ASSERT(allocator.release(&allocator, zero_size_mem) == ERR_INVALID_ARG);
+    ASSERT(allocator.retain(&allocator, addr, 0) == ERR_INVALID_ARG);
+    ASSERT(allocator.release(&allocator, addr, 0) == ERR_INVALID_ARG);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 1);
 }
 
@@ -589,15 +580,15 @@ static void test_max_shared_saturation() {
 
     init_test_allocator(&allocator, &data, MEM_LIST(available), MEM_LIST_EMPTY());
 
-    mem_t mem = allocator.allocate(&allocator, 1);
-    ASSERT(mem.addr == 0x1000);
+    phys_addr_t addr = allocator.allocate(&allocator, 1);
+    ASSERT(addr == 0x1000);
 
     // Saturate counter at COUNTER_MAX_SHARED and verify retain rejects further increment
     data.page_counters[ADDR_TO_PAGE_NO(0x1000)] = COUNTER_MAX_SHARED;
-    ASSERT(allocator.retain(&allocator, mem) == ERR_MEM_MAX_SHARED);
+    ASSERT(allocator.retain(&allocator, addr, 1) == ERR_MEM_MAX_SHARED);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == COUNTER_MAX_SHARED);
 
-    ASSERT(allocator.release(&allocator, mem) == OK);
+    ASSERT(allocator.release(&allocator, addr, 1) == OK);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == COUNTER_MAX_SHARED - 1);
 }
 
@@ -611,20 +602,19 @@ static void test_multi_page_retain_release_atomicity() {
 
     init_test_allocator(&allocator, &data, MEM_LIST(available), MEM_LIST_EMPTY());
 
-    mem_t range = allocator.allocate(&allocator, 3);
-    ASSERT(range.addr == 0x1000);
-    ASSERT(range.size == 3 * PAGE_SIZE);
+    phys_addr_t range = allocator.allocate(&allocator, 3);
+    ASSERT(range == 0x1000);
 
     // Failing on the third page must not increment earlier pages
     data.page_counters[ADDR_TO_PAGE_NO(0x3000)] = COUNTER_MAX_SHARED;
-    ASSERT(allocator.retain(&allocator, range) == ERR_MEM_MAX_SHARED);
+    ASSERT(allocator.retain(&allocator, range, 3) == ERR_MEM_MAX_SHARED);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 1);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x2000)] == 1);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x3000)] == COUNTER_MAX_SHARED);
 
     // Failing release on the third page must not decrement earlier pages
     data.page_counters[ADDR_TO_PAGE_NO(0x3000)] = COUNTER_FREE;
-    ASSERT(allocator.release(&allocator, range) == ERR_INVALID_ARG);
+    ASSERT(allocator.release(&allocator, range, 3) == ERR_INVALID_ARG);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 1);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x2000)] == 1);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x3000)] == COUNTER_FREE);
@@ -642,19 +632,18 @@ static void test_top_boundary_and_hint_wraparound() {
 
     init_test_allocator(&allocator, &data, MEM_LIST(available), MEM_LIST_EMPTY());
 
-    mem_t low_page = allocator.allocate(&allocator, 1);
-    ASSERT(low_page.addr == 0x1000);
+    phys_addr_t low_addr = allocator.allocate(&allocator, 1);
+    ASSERT(low_addr == 0x1000);
 
     // Allocating the final page should wrap next_allocation_hint back to 1
-    mem_t top_page = allocator.allocate(&allocator, 1);
-    ASSERT(top_page.addr == last_page_addr);
-    ASSERT(top_page.size == PAGE_SIZE);
+    phys_addr_t top_addr = allocator.allocate(&allocator, 1);
+    ASSERT(top_addr == last_page_addr);
     ASSERT(data.page_counters[UNIT_TESTS_PAGE_COUNT - 1] == 1);
     ASSERT(data.next_allocation_hint == 1);
 
-    ASSERT(allocator.release(&allocator, low_page) == OK);
-    mem_t wrapped_page = allocator.allocate(&allocator, 1);
-    ASSERT(wrapped_page.addr == 0x1000);
+    ASSERT(allocator.release(&allocator, low_addr, 1) == OK);
+    phys_addr_t wrapped_addr = allocator.allocate(&allocator, 1);
+    ASSERT(wrapped_addr == 0x1000);
 }
 
 // Test case 11: Reinitialization resets allocator state
@@ -666,8 +655,8 @@ static void test_reinitialization_resets_state() {
     };
 
     init_test_allocator(&allocator, &data, MEM_LIST(avail1), MEM_LIST_EMPTY());
-    mem_t first = allocator.allocate(&allocator, 2);
-    ASSERT(first.addr == 0x1000);
+    phys_addr_t first = allocator.allocate(&allocator, 2);
+    ASSERT(first == 0x1000);
 
     // Re-initialize with a different region layout
     mem_t avail2[] = {
@@ -680,8 +669,8 @@ static void test_reinitialization_resets_state() {
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x2000)] == COUNTER_SYSTEM_UNAVAILABLE);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x4000)] == COUNTER_FREE);
 
-    mem_t second = allocator.allocate(&allocator, 1);
-    ASSERT(second.addr == 0x4000);
+    phys_addr_t second = allocator.allocate(&allocator, 1);
+    ASSERT(second == 0x4000);
 }
 
 // Test case 12: Non-page-aligned addr and size in retain/release
@@ -694,16 +683,16 @@ static void test_unaligned_retain_release() {
 
     init_test_allocator(&allocator, &data, MEM_LIST(available), MEM_LIST_EMPTY());
 
-    mem_t range = allocator.allocate(&allocator, 2); // 0x1000..0x2FFF
-    ASSERT(range.addr == 0x1000);
+    phys_addr_t range = allocator.allocate(&allocator, 2); // 0x1000..0x2FFF
+    ASSERT(range == 0x1000);
 
     // Unaligned addr within page 1 and non-multiple size spanning into page 2
-    mem_t unaligned = { .addr = 0x1800, .size = 0x1001 };
-    ASSERT(allocator.retain(&allocator, unaligned) == OK);
+    phys_addr_t unaligned = 0x1800;
+    ASSERT(allocator.retain(&allocator, unaligned, 2) == OK);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 2);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x2000)] == 2);
 
-    ASSERT(allocator.release(&allocator, unaligned) == OK);
+    ASSERT(allocator.release(&allocator, unaligned, 2) == OK);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 1);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x2000)] == 1);
 }
@@ -718,13 +707,13 @@ static void test_range_crossing_upper_bound() {
 
     init_test_allocator(&allocator, &data, MEM_LIST(available), MEM_LIST_EMPTY());
 
-    mem_t top = allocator.allocate(&allocator, 1);
-    ASSERT(top.addr == PAGE_NO_TO_ADDR(UNIT_TESTS_PAGE_COUNT - 1));
+    phys_addr_t top = allocator.allocate(&allocator, 1);
+    ASSERT(top == PAGE_NO_TO_ADDR(UNIT_TESTS_PAGE_COUNT - 1));
 
     // Starts inside valid range, extends past num_pages
-    mem_t overrun = { .addr = top.addr, .size = 2 * PAGE_SIZE };
-    ASSERT(allocator.retain(&allocator, overrun) == ERR_INVALID_ARG);
-    ASSERT(allocator.release(&allocator, overrun) == ERR_INVALID_ARG);
+    phys_addr_t overrun = top;
+    ASSERT(allocator.retain(&allocator, overrun, 2) == ERR_INVALID_ARG);
+    ASSERT(allocator.release(&allocator, overrun, 2) == ERR_INVALID_ARG);
     ASSERT(data.page_counters[UNIT_TESTS_PAGE_COUNT - 1] == 1);
 }
 
@@ -738,21 +727,21 @@ static void test_mid_range_reserved_or_unavailable() {
 
     init_test_allocator(&allocator, &data, MEM_LIST(available), MEM_LIST_EMPTY());
 
-    mem_t range = allocator.allocate(&allocator, 2); // 0x1000, 0x2000
-    ASSERT(range.addr == 0x1000);
+    phys_addr_t range = allocator.allocate(&allocator, 2); // 0x1000, 0x2000
+    ASSERT(range == 0x1000);
 
     // Page 2 marked kernel-reserved mid-range: must fail without touching page 1
     data.page_counters[ADDR_TO_PAGE_NO(0x2000)] = COUNTER_KERNEL_RESERVED;
-    ASSERT(allocator.retain(&allocator, range) == ERR_INVALID_ARG);
+    ASSERT(allocator.retain(&allocator, range, 2) == ERR_INVALID_ARG);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 1);
-    ASSERT(allocator.release(&allocator, range) == ERR_INVALID_ARG);
+    ASSERT(allocator.release(&allocator, range, 2) == ERR_INVALID_ARG);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 1);
 
     // Page 2 marked system-unavailable mid-range: must also fail atomically
     data.page_counters[ADDR_TO_PAGE_NO(0x2000)] = COUNTER_SYSTEM_UNAVAILABLE;
-    ASSERT(allocator.retain(&allocator, range) == ERR_INVALID_ARG);
+    ASSERT(allocator.retain(&allocator, range, 2) == ERR_INVALID_ARG);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 1);
-    ASSERT(allocator.release(&allocator, range) == ERR_INVALID_ARG);
+    ASSERT(allocator.release(&allocator, range, 2) == ERR_INVALID_ARG);
     ASSERT(data.page_counters[ADDR_TO_PAGE_NO(0x1000)] == 1);
 }
 
