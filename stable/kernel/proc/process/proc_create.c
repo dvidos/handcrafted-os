@@ -1,4 +1,5 @@
 #include "process.h"
+#include "proc_internal.h"
 #include "../../arch/gdt.h"
 #include "../procman/proclist.h"
 #include "../procman/scheduler.h"
@@ -7,7 +8,6 @@
 #include "../../include/macros.h"
 #include "../../logger/logger.h"
 #include "../../memory/kheap/kheap.h"
-#include "../../memory/virtual/vmm.h"
 #include "../../klib/string.h"
 #include "../../klib/strvec.h"
 #include "../../utils/assert.h"
@@ -67,15 +67,16 @@ static error_t physical_pages_bulk_allocate(int num_pages, phys_addr_t **address
 
     bool failed = false;
     for (int page = 0; page < num_pages; page++) {
-        phys_addr_t addr = vmm_allocate_physical_page();
+        phys_addr_t addr = proc_deps.allocator->allocate(proc_deps.allocator, 1);
         if (addr == 0) { failed = true; break; }
         arr[page] = addr;
     }
 
     if (failed) {
         for (int page = 0; page < num_pages; page++)
-            if (arr[page])
-                vmm_free_physical_page(arr[page]);
+            if (arr[page]) {
+                proc_deps.allocator->release(proc_deps.allocator, arr[page], 1);
+            }
         kfree(arr);
         return traceable(ERR_NO_MEMORY);
     }
@@ -90,8 +91,9 @@ static error_t physical_pages_bulk_release(phys_addr_t *addresses_arr, int num_p
     log_trace("physical_pages_bulk_release(addr=%p, num=%d)", addresses_arr, num_pages);
 
     for (int page = 0; page < num_pages; page++) {
-        if (addresses_arr[page])
-            vmm_free_physical_page(addresses_arr[page]);
+        if (addresses_arr[page]) {
+            proc_deps.allocator->release(proc_deps.allocator, addresses_arr[page], 1);
+        }
     }
 
     kfree(addresses_arr);
@@ -103,7 +105,7 @@ static error_t mem_region_allocate_and_map(mem_region_t *reg, page_dir_t page_di
     log_trace("mem_region_allocate_and_map(reg=%p, page_dir=%x)", reg, page_dir);
     
     phys_addr_t *pages_arr;
-    int num_pages = vmm_pages_for_size(reg->size);
+    int num_pages = round_up_4k(reg->size) / PAGE_SIZE;
     error_t err = physical_pages_bulk_allocate(num_pages, &pages_arr);
     if (err) return err;
 
@@ -111,10 +113,13 @@ static error_t mem_region_allocate_and_map(mem_region_t *reg, page_dir_t page_di
     bool writable = (reg->flags & REGION_WRITE_ENABLE) != 0;
     // log_debug("mem_region_allocate_and_map, vaddr=0x%x, user=%d, write=%d", reg->address, (int)user, (int)writable);
     for (int page = 0; page < num_pages; page++) {
-        err = vmm_map_page_to_other_pd(reg->address + page * vmm_page_size(), pages_arr[page], user, writable, page_dir);
+        err = proc_deps.memory_mapper->map_fixed(proc_deps.memory_mapper, 
+            page_dir, reg->address + page * PAGE_SIZE, pages_arr[page], 1, 
+            (user ? VM_BIT_USER : 0) | (writable ? VM_BIT_RW : 0)
+        );
         if (err) {
             log_warn("error while mapping page %d/%d, will unmap all and release physical pages", page, num_pages);
-            while (--page >= 0) vmm_unmap_page_from_other_pd(reg->address + page * vmm_page_size(), page_dir);
+            while (--page >= 0) proc_deps.memory_mapper->unmap(proc_deps.memory_mapper, page_dir, reg->address + page * PAGE_SIZE, 1);
             physical_pages_bulk_release(pages_arr, num_pages);
             return err;
         }
@@ -126,20 +131,21 @@ static error_t mem_region_allocate_and_map(mem_region_t *reg, page_dir_t page_di
 static error_t mem_region_unmap_and_release(mem_region_t *reg, page_dir_t page_dir) {
     ASSERT(reg != NULL);
     ASSERT(page_dir > 0);
-    ASSERT(vmm_is_page_aligned(reg->address));
-    ASSERT(vmm_is_page_aligned(reg->size));
+    ASSERT(is_4k_aligned(reg->address));
+    ASSERT(is_4k_aligned(reg->size));
     log_trace("mem_region_unmap_and_release(reg=%p, page_dir=%x)", reg, page_dir);
 
-    int num_pages = reg->size / vmm_page_size();
+    int num_pages = reg->size / PAGE_SIZE;
     virt_addr_t vaddr = reg->address;
     for (int page = 0; page < num_pages; page++) {
-        phys_addr_t paddr = vmm_resolve(vaddr, page_dir);
+        phys_addr_t paddr = proc_deps.memory_mapper->resolve(proc_deps.memory_mapper, page_dir, vaddr);
 
-        vmm_unmap_page_from_other_pd(vaddr, page_dir);
-        if (paddr != 0)
-            vmm_free_physical_page(paddr);
+        proc_deps.memory_mapper->unmap(proc_deps.memory_mapper, page_dir, vaddr, 1);
+        if (paddr != 0) {
+            proc_deps.allocator->release(proc_deps.allocator, paddr, 1);
+        }
         
-        vaddr += vmm_page_size();
+        vaddr += PAGE_SIZE;
     }
 
     *reg = mem_region_empty();
@@ -150,26 +156,26 @@ static error_t mem_region_copy_contents(mem_region_t *dest_reg, page_dir_t dest_
     ASSERT(dest_reg != NULL);
     ASSERT(dest_reg->address > 0);
     ASSERT(dest_reg->size > 0);
-    ASSERT(vmm_is_page_aligned(dest_reg->size));
+    ASSERT(is_4k_aligned(dest_reg->size));
     ASSERT(dest_pd > 0);
     ASSERT(src_reg != NULL);
     ASSERT(src_reg->address > 0);
     ASSERT(src_reg->size > 0);
-    ASSERT(vmm_is_page_aligned(src_reg->size));
+    ASSERT(is_4k_aligned(src_reg->size));
     ASSERT(src_pd > 0);
 
     error_t err = OK;
 
     // we map the physical pages to a copy area, using whatever CR3 we currently have.
-    int num_pages = src_reg->size / vmm_page_size();
+    int num_pages = src_reg->size / PAGE_SIZE;
 
     for (int i = 0; i < num_pages; i++) {
-        phys_addr_t dest_paddr = vmm_resolve(dest_reg->address + i * vmm_page_size(), dest_pd);
-        phys_addr_t src_paddr = vmm_resolve(src_reg->address + i * vmm_page_size(), src_pd);
+        phys_addr_t dest_paddr = proc_deps.memory_mapper->resolve(proc_deps.memory_mapper, dest_pd, dest_reg->address + i * PAGE_SIZE);
+        phys_addr_t src_paddr = proc_deps.memory_mapper->resolve(proc_deps.memory_mapper, src_pd, src_reg->address + i * PAGE_SIZE);
         if (dest_paddr == 0 || src_paddr == 0)
             return traceable(ERR_INVALID_ARG);
 
-        vmm_physpg_copy(dest_paddr, src_paddr);
+        proc_deps.phys_page->copy(proc_deps.phys_page, dest_paddr, src_paddr);
     }
 
     return traceable(err);
@@ -183,8 +189,8 @@ static error_t allocate_and_map_elf_segment(process_t *proc, int section_no, elf
     ASSERT(seg != NULL);
     log_trace("allocate_and_map_elf_segment(proc=%p, section=%d, seg=%p)", proc, section_no, seg);
 
-    virt_addr_t addr = vmm_round_down(seg->address_in_mem);
-    size_t size = vmm_round_up(seg->address_in_mem + seg->size_in_mem) - addr;
+    virt_addr_t addr = round_down_4k(seg->address_in_mem);
+    size_t size = round_up_4k(seg->address_in_mem + seg->size_in_mem) - addr;
     region_flags_t flags = REGION_USAGE_ELF |
         (seg->writable ? REGION_WRITE_ENABLE : REGION_READ_ONLY) |
         (proc_is_user_proc(proc) ? REGION_USER_ACCESSIBLE : REGION_SUPERVISOR_ONLY);
@@ -197,9 +203,9 @@ static error_t allocate_and_map_elf_segment(process_t *proc, int section_no, elf
     return OK;
 }
 static error_t prepare_elf_segment_loading_plan(process_t *proc, elf_loadable_segment_t *seg, elf_page_load_plan_t **array, int *num_pages) {
-    virt_addr_t lowest_address = vmm_round_down(seg->address_in_mem);
-    virt_addr_t highest_address = vmm_round_up(seg->address_in_mem + seg->size_in_mem);
-    int pages_needed = (highest_address - lowest_address) / vmm_page_size();
+    virt_addr_t lowest_address = round_down_4k(seg->address_in_mem);
+    virt_addr_t highest_address = round_up_4k(seg->address_in_mem + seg->size_in_mem);
+    int pages_needed = (highest_address - lowest_address) / PAGE_SIZE;
 
     elf_page_load_plan_t *arr = kmalloc(sizeof(elf_page_load_plan_t) * pages_needed);
 
@@ -209,7 +215,7 @@ static error_t prepare_elf_segment_loading_plan(process_t *proc, elf_loadable_se
     size_t initial_gap = seg->address_in_mem - lowest_address;
     for (int page_no = 0; page_no < pages_needed; page_no++) {
 
-        size_t available_mem = vmm_page_size() - initial_gap;
+        size_t available_mem = PAGE_SIZE - initial_gap;
         size_t load_size = min(file_remaining, available_mem);
 
         arr[page_no].page_address = page_addr;
@@ -217,7 +223,7 @@ static error_t prepare_elf_segment_loading_plan(process_t *proc, elf_loadable_se
         arr[page_no].file_offset = file_offset;
         arr[page_no].load_size = load_size;
 
-        page_addr += vmm_page_size();
+        page_addr += PAGE_SIZE;
         file_offset += load_size;
         file_remaining -= load_size;
         initial_gap = 0;
@@ -247,8 +253,8 @@ static error_t load_elf_segment_page(process_t *proc, open_file_t *elf, elf_page
         offset += plan->load_size;
     }
 
-    if (offset < vmm_page_size())
-        memset(page_buffer + offset, 0, vmm_page_size() - offset);
+    if (offset < PAGE_SIZE)
+        memset(page_buffer + offset, 0, PAGE_SIZE - offset);
 
     return OK;
 }
@@ -280,8 +286,8 @@ static error_t allocate_and_load_elf_segment_from_file(process_t *proc, open_fil
         if (err) goto exit;
 
         // write the buffer onto the physical page
-        phys_addr_t paddr = vmm_resolve(plans[i].page_address, proc->memory.page_dir);
-        vmm_physpg_write(paddr, 0, page_buffer, vmm_page_size());
+        phys_addr_t paddr = proc_deps.memory_mapper->resolve(proc_deps.memory_mapper, proc->memory.page_dir, plans[i].page_address);
+        proc_deps.phys_page->write(proc_deps.phys_page, paddr, 0, page_buffer, PAGE_SIZE);
     }
 
 exit:
@@ -307,7 +313,7 @@ static error_t allocate_and_load_all_elf_segments_from_file(process_t *proc, ope
     segments_arr = kmalloc(sizeof(elf_loadable_segment_t) * headers);
     if (segments_arr == NULL) { err = ERR_NO_MEMORY; goto exit; }
 
-    page_buffer = kmalloc(vmm_page_size());
+    page_buffer = kmalloc(PAGE_SIZE);
     if (page_buffer == NULL) { err = ERR_NO_MEMORY; goto exit; }
 
     err = elf_get_program_headers_info(elf, segments_arr, headers);
@@ -366,14 +372,14 @@ static error_t capture_argv_envp(char **argv, char **envp, uint32_t future_stack
         envc++;
     }
     uint32_t stack_used = round_up((4 + argc + 1 + envc + 1) * sizeof(uint32_t) + strings_size, 16);
-    if (stack_used > vmm_page_size()) {
+    if (stack_used > PAGE_SIZE) {
         log_error("cannot fit args and environment strings in a single page (argc=%d, envc=%d, strings_size=%d)", argc, envc, strings_size);
         return ERR_OVERFLOWN;
     }
 
-    char *buff = kmalloc(vmm_page_size());
-    memset(buff, 0, vmm_page_size());
-    uint32_t *stack = (uint32_t *)(buff + vmm_page_size() - stack_used);
+    char *buff = kmalloc(PAGE_SIZE);
+    memset(buff, 0, PAGE_SIZE);
+    uint32_t *stack = (uint32_t *)(buff + PAGE_SIZE - stack_used);
     char *strings_ptr = ((char *)stack) + ((4 + argc + 1 + envc + 1)) * sizeof(uint32_t);
     int si = 0;
 
@@ -397,7 +403,7 @@ static error_t capture_argv_envp(char **argv, char **envp, uint32_t future_stack
     stack[si++] = 0; // final null pointer for envp
 
     // log_debug("prepared user stack follows, should see:  return address, argc, argv, envp, tables, strings");
-    // log_debug_hex(buff + vmm_page_size() - stack_used, stack_used, (uintptr_t)(future_stack_top - stack_used));
+    // log_debug_hex(buff + PAGE_SIZE - stack_used, stack_used, (uintptr_t)(future_stack_top - stack_used));
     
     *page_buffer = buff;
     *future_esp = future_stack_top - stack_used;
@@ -478,9 +484,9 @@ static error_t create_user_stack(process_t *proc, uint32_t stack_top, char *top_
     proc->memory.user_stack = reg;
 
     // transfer buffer to the physical page of the stack, not to the virtual one.
-    uint32_t stack_top_page_virt_addr = proc->memory.user_stack.address + proc->memory.user_stack.size - vmm_page_size();
-    uint32_t stack_top_page_phys_addr = vmm_resolve(stack_top_page_virt_addr, proc->memory.page_dir);
-    vmm_physpg_write(stack_top_page_phys_addr, 0, top_page_buffer, vmm_page_size());
+    uint32_t stack_top_page_virt_addr = proc->memory.user_stack.address + proc->memory.user_stack.size - PAGE_SIZE;
+    uint32_t stack_top_page_phys_addr = proc_deps.memory_mapper->resolve(proc_deps.memory_mapper, proc->memory.page_dir, stack_top_page_virt_addr);
+    proc_deps.phys_page->write(proc_deps.phys_page, stack_top_page_phys_addr, 0, top_page_buffer, PAGE_SIZE);
     
     kfree(top_page_buffer);
     return OK;
@@ -523,7 +529,7 @@ static error_t create_user_heap(process_t *proc) {
     virt_addr_t addr = 512 * MB;  // 0x20000000
     for (int i = 0; i < MAX_PROCESS_ELF_SECTIONS; i++) {
         mem_region_t *r = &proc->memory.elf_sections[i];
-        addr = max(addr, vmm_round_up(r->address + r->size));
+        addr = max(addr, round_up_4k(r->address + r->size));
     }
     size_t size = 64 * KB;
 
@@ -700,7 +706,7 @@ error_t process_create_for_kernel(const char *name, uintptr_t function_to_call, 
     log_trace("process_create_for_kernel(name=%s)", name);
 
     process_t *proc;
-    error_t err = create_process_object(false, vmm_get_kernel_page_directory(), NULL, priority, name, &proc);
+    error_t err = create_process_object(false, proc_deps.kernel_pd, NULL, priority, name, &proc);
     if (err) return err;
 
     err = create_kernel_stack(proc, function_to_call, 0, NULL);
@@ -711,7 +717,7 @@ error_t process_create_for_kernel(const char *name, uintptr_t function_to_call, 
     ASSERT(proc->memory.ring0_esp != 0);
     ASSERT(proc->memory.ring0_stack_top != 0);
 
-    // log_debug_fmt(proc_log_formatter, "process_create_for_kernel(): ", proc);
+    log_debug_fmt(proc_log_formatter, "process_create_for_kernel(): ", proc);
     *proc_ptr = proc;
     return OK;
 }
@@ -727,8 +733,8 @@ error_t process_create_for_spawn(process_t *parent, const char *file_path, char 
     page_dir_t pd = 0;
     char *page_buffer = NULL; // initialize before error handling.
 
-    pd = vmm_create_user_page_directory();
-    if (pd == 0) { err = ERR_NO_MEMORY; goto failed; }
+    err = proc_deps.memory_mapper->create_address_space(proc_deps.memory_mapper, &pd);
+    if (err) goto failed;
     
     err = create_process_object(true, pd, parent, priority, file_path, &child);
     if (err) goto failed;
@@ -763,11 +769,12 @@ error_t process_create_for_spawn(process_t *parent, const char *file_path, char 
 
     vfs_close(elf);
     
+    log_debug_fmt(proc_log_formatter, "spawn: ", child);
     *proc_ptr = child;
     return OK;
 
 failed:
-    if (pd) vmm_destroy_user_page_directory(pd);
+    if (pd) proc_deps.memory_mapper->destroy_address_space(proc_deps.memory_mapper, pd);
     if (elf) vfs_close(elf);
     if (child) proc_destroy(child);
     return traceable(err);
@@ -848,7 +855,8 @@ error_t process_create_for_fork(process_t *parent, process_t **proc_ptr) {
     process_t *child = NULL;
     page_dir_t pd = 0;
 
-    pd = vmm_create_user_page_directory();
+    err = proc_deps.memory_mapper->create_address_space(proc_deps.memory_mapper, &pd);
+    if (err) goto failed;
     
     err = create_process_object(true, pd, parent, parent->priority, parent->name, &child);
     if (err) goto failed;
@@ -878,7 +886,7 @@ error_t process_create_for_fork(process_t *parent, process_t **proc_ptr) {
     return OK;
 
 failed:
-    if (pd) vmm_destroy_user_page_directory(pd);
+    if (pd) proc_deps.memory_mapper->destroy_address_space(proc_deps.memory_mapper, pd);
     if (child) proc_destroy(child);
     return traceable(err);
 }
@@ -898,11 +906,64 @@ void proc_destroy(process_t *proc) {
     destroy_kernel_stack(proc);
     destroy_filesystem_stuff(proc);
 
-    if (proc->memory.page_dir != 0 && proc->memory.page_dir != vmm_get_kernel_page_directory())
-        vmm_destroy_user_page_directory(proc->memory.page_dir);
+    if (proc->memory.page_dir != 0 && proc->memory.page_dir != proc_deps.kernel_pd)
+        proc_deps.memory_mapper->destroy_address_space(proc_deps.memory_mapper, proc->memory.page_dir);
     
     // can't think (atm) of anything else to free
     if (proc->name)
         kfree(proc->name);
     kfree(proc);
 }
+
+
+error_t proc_sbrk(process_t *proc, int difference, virt_addr_t *orig_break) {
+    log_debug("proc_sbrk(pid=%d, difference=%d) entered", proc->pid, difference);
+    if (proc == NULL || orig_break == NULL)
+        return ERR_INVALID_ARG;
+
+    
+    virt_addr_t original_break = proc->memory.user_heap.address + proc->memory.user_heap.size;
+    log_debug("original_break 0x%08x", original_break);
+
+    if (difference > 0) {
+        difference = round_up_4k(difference);
+        virt_addr_t new_break = proc->memory.user_heap.address + proc->memory.user_heap.size;
+        size_t num_pages = difference / PAGE_SIZE;
+        log_debug("rounded diff %d, new_break 0x%08x, num_pages %d", difference, new_break, num_pages);
+
+        log_debug_fmt(proc_regions_log_formatter, "before sbrk", proc);
+
+
+        /*
+            BUG: there is a bug here, it seems we are not updating the mappings for this new extension of memory
+            proc_sbrk(pid=1, difference=262144) entered
+
+            after sbrk user heap VM mapping
+            after sbrk     virt 0x20000000..0x20010000 -> phys 0x0200c000..0x0201c000    16 pages  PT -------UWP  PD -------UWP
+            after sbrk     virt 0x20010000..0x20011000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
+            after sbrk     virt 0x20011000..0x20012000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
+            after sbrk     virt 0x20012000..0x20013000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
+            after sbrk     virt 0x20013000..0x20014000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
+            after sbrk     virt 0x20014000..0x20015000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
+            after sbrk     virt 0x20015000..0x20016000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
+            after sbrk     virt 0x20016000..0x20017000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
+            after sbrk     virt 0x20017000..0x20018000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
+            ...
+            all the above entries are not even present!!!!!
+        */
+        
+        error_t err = proc_deps.memory_mapper->map_anonymous(proc_deps.memory_mapper, proc->memory.page_dir, new_break, num_pages, VM_BIT_USER | VM_BIT_RW);
+        if (err) {
+            log_error("Error moving break for process %s[%d], diff=%d, pages=%d", proc->name, proc->pid, difference, num_pages);
+            return original_break;
+        }
+
+        proc->memory.user_heap.size += difference;
+        log_debug_fmt(proc_regions_log_formatter, "after sbrk", proc);
+    }
+    
+    log_debug("proc_sbrk() leaving");
+    *orig_break = original_break;
+    return OK;
+}
+

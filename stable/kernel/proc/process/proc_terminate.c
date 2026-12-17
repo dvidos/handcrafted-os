@@ -3,7 +3,6 @@
 #include "../procman/scheduler.h"
 #include "../multitask.h"
 #include "../../memory/kheap/kheap.h"
-#include "../../memory/virtual/vmm.h"
 #include "../../drivers/timer.h"
 #include "../../logger/logger.h"
 #include "../../utils/assert.h"

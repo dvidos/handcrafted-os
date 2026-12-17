@@ -4,7 +4,6 @@
 #include "../drivers/kbd_drv.h"
 #include "../drivers/clock.h"
 #include "../drivers/serial.h"
-#include "../memory/virtual/vmm.h"
 #include "pic.h"
 #include "../logger/logger.h"
 #include "../utils/panic.h"
@@ -15,6 +14,8 @@
 
 MODULE("ISR", LOG_LEVEL_DEBUG);
 
+
+void handle_page_access_error(interrupt_frame_t *frame);
 
 int erroneous_interrupts = 0;
 
@@ -41,7 +42,7 @@ void interrupt_handler_c(interrupt_frame_t *frame) {
             break;
         case 0x0E:
             // Page Fault: https://wiki.osdev.org/Exceptions#Page_Fault
-            vmm_page_fault_handler(frame);
+            handle_page_access_error(frame);
             break;
         case 0x0D:
             // General Protection Fault, see https://wiki.osdev.org/Exceptions#General_Protection_Fault
@@ -94,3 +95,36 @@ void interrupt_handler_c(interrupt_frame_t *frame) {
     pic_send_eoi(frame->int_no);
 }
 
+void handle_page_access_error(interrupt_frame_t *frame) {
+    static int page_fault_num = 0;
+
+    page_fault_num++;
+    if (page_fault_num >= 3)
+        panic("Too many page faults");
+
+    uint32_t error_code = frame->err_code;
+    uint32_t eip = frame->eip;
+
+    uint32_t addr = 0;
+    __asm__ __volatile__("mov %%cr2, %0" : "=r"(addr));
+
+    page_dir_t cr3 = 0;
+    __asm__ __volatile__("mov %%cr3, %0" : "=r"(cr3));
+
+    const char *mem_area = "";
+
+    // TODO: make message of type: "Kernel tried reading null pointer, at EIP = XXXX"
+    // or "Process /bin/asdf tried writing to null pointer, at EIP = XXXX"
+
+    log_warn("Page Fault (#%d):", page_fault_num);
+    log_warn("  EAX 0x%08x  EBX 0x%08x  ECX 0x%08x  EDX 0x%08x  ", frame->eax, frame->ebp, frame->ecx, frame->edx);
+    log_warn("  EBP 0x%08x  ESP 0x%08x  ESI 0x%08x  EDI 0x%08x  ", frame->ebp, frame->user_esp, frame->esi, frame->edi);
+    log_warn("   CS 0x%08x (0x%x is kernel, 0x%x is user)", frame->cs, 0x08, 0x18);
+    log_warn("  EIP 0x%08x (addr2line -f -e ./kernel/kernel.elf 0x%x)", eip, eip);
+    log_warn("  CR3 0x%08x", cr3);
+    log_warn("  CR2 0x%08x address space: %s", addr, mem_area);
+    log_warn("  err 0x%08x", error_code);
+    log_warn("      - P: %s", IS_BIT(error_code, 0) ? "page protection" : "page missing");
+    log_warn("      - W: %s", IS_BIT(error_code, 1) ? "write attempt" : "read attempt");
+    log_warn("      - U: %s", IS_BIT(error_code, 1) ? "ring 3 (user)" : "ring 0-2 (supervisor)");
+}

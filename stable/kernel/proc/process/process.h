@@ -5,7 +5,9 @@
 #include "../utils/mutex.h"
 #include "../filesys/vfs_api.h"
 #include "../filesys/fs_driver.h"
-#include "../../memory/virtual/vmm.h"
+#include "../../arch/stack_frames.h"
+#include "../../memory/virtual/memory_mapper.h"
+#include "../../memory/mem_region.h"
 
 /**
  * Virtual memory map of a process (if user process, not kernel task)
@@ -71,7 +73,7 @@ typedef struct ipc_message {
         } args;
         uint8_t bytes[16];
         struct {
-            virt_addr_t addr;
+            virt_addr_t base_address;
             size_t size;
         } mem;
     } payload;
@@ -134,6 +136,17 @@ struct process {
 };
 
 
+typedef struct process_dependencies {
+    page_dir_t kernel_pd;
+    page_allocator_t *allocator;
+    memory_mapper_t *memory_mapper;
+    physical_page_ops_t *phys_page;
+    paging_control_t *paging;
+} process_dependencies_t;
+
+void initialize_proc(process_dependencies_t pd);
+
+
 static inline pid_t proc_get_pid(process_t *proc) { return proc == NULL ? 0 : proc->pid; }
 static inline pid_t proc_get_ppid(process_t *proc) { return proc == NULL ? 0 : (proc->parent == NULL ? 0 : proc->parent->pid); }
 static inline bool  proc_is_user_proc(process_t *proc) { return proc == NULL ? false : proc->is_user; }
@@ -174,6 +187,7 @@ void proc_exit(process_t *proc, int exit_code);
 int  proc_wait(process_t *proc, int *exit_code); // returns error or exited PID
 int proc_waitpid(process_t *proc, pid_t child_pid, int *exit_code, int mode); // returns error or exited PID
 void proc_destroy(process_t *proc);
+error_t proc_sbrk(process_t *proc, int difference, virt_addr_t *orig_break);
 
 // cwd.c
 int proc_chroot(process_t *proc, const char *path);
@@ -227,5 +241,6 @@ void dump_process_table();
 const char *proc_get_status_name(enum process_state state);
 const char *proc_get_block_reason_name(enum block_reasons reason);
 void proc_log_formatter(log_write_stream_t *stream, va_list args);
+void proc_regions_log_formatter(log_write_stream_t *stream, va_list args);
 
 #endif

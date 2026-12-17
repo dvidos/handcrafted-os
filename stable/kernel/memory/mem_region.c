@@ -1,6 +1,5 @@
 #include "mem_region.h"
 #include "../klib/string.h"
-#include "../memory/virtual/vmm.h"
 #include "../logger/logger.h"
 #include "../include/va_list.h"
 

@@ -1,7 +1,6 @@
 #include <uapi/errors.h>
 #include "../logger/logger.h"
 #include "../filesys/vfs_api.h"
-#include "../memory/virtual/vmm.h"
 #include "../memory/kheap/kheap.h"
 #include "../klib/string.h"
 #include "../proc/process/process.h"

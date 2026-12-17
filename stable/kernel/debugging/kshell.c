@@ -4,7 +4,6 @@
 #include "../logger/logger.h"
 #include "../proc/process/process.h"
 #include "../proc/elf_reader.h"
-#include "../memory/virtual/vmm.h"
 #include "../memory/mem_regions.h"
 #include "../memory/mem_region.h"
 #include "../memory/kernel_memory_map.h"
@@ -39,7 +38,6 @@ static known_formatter known_formatters[] = {
     // { "of", "open_file_t struct", open_file_log_formatter },
     { "mm", "mem_regions_t struct", mem_regions_formatter },
     { "mr", "mem_regiot_t struct", mem_region_formatter },
-    { "pd", "page directory", vmm_pagedir_log_formatter },
     { "elfs", "elf_segment_t struct", elf_segment_formatter },
     { NULL, NULL, NULL }
 };
@@ -134,8 +132,9 @@ static void shell_addr(char *args) {
     // if in kernel heap, can we debug?
     // vmm area
     // ?
-    bool is_kernel_space = (addr < vmm_get_kernel_area_end());
-    bool is_mapping_window = (addr >= vmm_rmw_base_address());
+    
+    bool is_kernel_space = (known_map != NULL && addr < known_map->reserved_end);
+    bool is_mapping_window = (addr >= 0xFFC00000);
     
     if (is_kernel_space) {
         shprintf("This is a kernel space pointer\n");

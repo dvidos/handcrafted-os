@@ -1,7 +1,7 @@
 #include "../../include/bits.h"
+#include "../../include/macros.h"
 #include "../../utils/panic.h"
 #include "../../klib/string.h"
-#include "../../memory/virtual/vmm.h"
 #include "../../memory/kheap/kheap.h"
 #include "../../logger/logger.h"
 #include "../devices.h"
@@ -504,7 +504,7 @@ static void start_command_engine(HBA_PORT *port) {
     port->cmd |= HBA_PxCMD_ST; 
 }
 
-static void rebase_port(HBA_PORT *port) {
+static void rebase_port(HBA_PORT *port, page_dir_t kernel_pd, page_allocator_t *pa, memory_mapper_t *mm) {
     /* Each port can attach a single SATA device. 
      * Host sends commands to the device using Command List 
      * and device delivers information to the host using Received FIS structure. 
@@ -526,13 +526,12 @@ static void rebase_port(HBA_PORT *port) {
      * - 32 CMD_TABLEs having 8 PRDTs each (32 * 256 bytes) => 8192
      * A total of: 9472 bytes, rounded up to 3 pages of 4K => 12288
      */
-    int port_memory_size = 12288;
-    phys_addr_t port_memory_addr = vmm_allocate_consecutive_physical_pages(port_memory_size);
-    if (!port_memory_addr)
-        panic("Cannot allocate 12K for SATA drive");
-    // map the memory so we can access it
-    vmm_map_mem_io(port_memory_addr, port_memory_size, vmm_get_kernel_page_directory());
-    memset((void *)port_memory_addr, 0, port_memory_size);
+    size_t port_memory_pages = 3;
+    phys_addr_t port_memory_addr = pa->allocate(pa, port_memory_pages);
+    if (!port_memory_addr) panic("Cannot allocate %u pages for SATA drive", port_memory_pages);
+    error_t err = mm->map_fixed(mm, kernel_pd, port_memory_addr, port_memory_addr, port_memory_pages, VM_BIT_CACHE_DISABLE | VM_BIT_GLOBAL | VM_BIT_RW | VM_BIT_PWT);
+    if (err) panic("Error %s (%d) when mapping fixed SATA drive memory", strerror(err), err);
+    memset((void *)port_memory_addr, 0, port_memory_pages * PAGE_SIZE);
 
     // for some reason, these are not exactly the sizes, they are somewhat smaller...
     if (sizeof(HBA_CMD_HEADER) > 32)
@@ -591,7 +590,7 @@ static struct block_device_ops sata_ops = {
 
 // -----------------------------------------------------------------------------
 
-static error_t discover_and_register_serial_ata_storage_device(pci_device_t *pci_dev) {
+static error_t discover_and_register_serial_ata_storage_device(pci_device_t *pci_dev, page_dir_t kernel_pd, page_allocator_t *pa, memory_mapper_t *mm) {
     uint32_t base_mem_register = pci_dev->config.headers.h00.bar5;
 
     log_debug("base mem reg for sata is %x", base_mem_register);
@@ -601,8 +600,9 @@ static error_t discover_and_register_serial_ata_storage_device(pci_device_t *pci
 
     // we must be able to "see" this memory
     uint32_t abar_phys = pci_dev->config.headers.h00.bar5 & ~0xF; // clear flags
-    size_t abar_size = 4096; // enough for HBA_MEM (often 4K–8K)
-    vmm_map_mem_io(abar_phys, abar_size, vmm_get_kernel_page_directory());
+    size_t abar_pages = 1; // enough for HBA_MEM (often 4K–8K)
+    error_t err = mm->map_fixed(mm, kernel_pd, abar_phys, abar_phys, abar_pages, VM_BIT_CACHE_DISABLE | VM_BIT_PWT | VM_BIT_GLOBAL | VM_BIT_RW);
+    if (err) panic("Error %d (%s) mapping SATA memory", err, strerror(err));
 
     HBA_MEM *memory = (HBA_MEM *)base_mem_register;
     for (int port_no = 0; port_no < 32; port_no++) {
@@ -626,7 +626,7 @@ static error_t discover_and_register_serial_ata_storage_device(pci_device_t *pci
 
         // device is sata, powered, present
         // set memory areas pointers for data transfer
-        rebase_port(port);
+        rebase_port(port, kernel_pd, pa, mm);
 
         // prepare registration info
         char id_buffer[16];
@@ -655,11 +655,11 @@ static error_t discover_and_register_serial_ata_storage_device(pci_device_t *pci
 
 // ----------------------------------------------------------------------------------------------------------------
 
-void discover_and_register_all_sata_block_devices(list_t *pci_devices_list) {
+void discover_and_register_all_sata_block_devices(list_t *pci_devices_list, page_dir_t kernel_pd, page_allocator_t *pa, memory_mapper_t *mm) {
     list_foreach(pci_devices_list, pci_device_t, dev) {
         if (dev->config.class_type != 0x01 || dev->config.sub_class != 0x06) // SATA controllers
             continue;
         
-        discover_and_register_serial_ata_storage_device(dev);
+        discover_and_register_serial_ata_storage_device(dev, kernel_pd, pa, mm);
     }
 }

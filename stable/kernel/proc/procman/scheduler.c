@@ -9,7 +9,8 @@
 #include "../../utils/panic.h"
 #include "../../logger/logger.h"
 
-MODULE("SCHED", LOG_LEVEL_DEBUG);
+//MODULE("SCHED", LOG_LEVEL_DEBUG);
+MODULE("SCHED", LOG_LEVEL_TRACE);
 
 // defined in isr.asm, swaps c_frame_t frames.
 extern void switch_inside_c_function(uint32_t *old_esp_ptr, uint32_t new_esp, uint32_t new_cr3, uint32_t new_esp0);

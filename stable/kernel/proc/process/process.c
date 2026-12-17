@@ -10,7 +10,6 @@
 #include "../procman/scheduler.h"
 #include "../multitask.h"
 #include "../memory/kheap/kheap.h"
-#include "../memory/virtual/vmm.h"
 #include "../logger/logger.h"
 #include "../include/uapi/errors.h"
 #include "../klib/strvec.h"
@@ -69,6 +68,14 @@ MODULE("PROC", LOG_LEVEL_DEBUG);
  - they have the memory to themselves (we give them a continuous virtual memory space)
  - they have their own stack
  */
+
+
+process_dependencies_t proc_deps; // used my process only internally
+
+void initialize_proc(process_dependencies_t pd) {
+    proc_deps = pd;
+}
+
 
 
 // starts a process, by putting it on the ready list.

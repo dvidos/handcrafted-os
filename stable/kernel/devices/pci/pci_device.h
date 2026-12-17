@@ -1,6 +1,7 @@
 #pragma once
 #include "../../include/ctypes.h"
 #include "../../klib/list.h"
+#include "../../memory/virtual/memory_mapper.h"
 
 
 typedef struct pci_device             pci_device_t;

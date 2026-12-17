@@ -1,4 +1,5 @@
 #include "../include/bits.h"
+#include "../include/macros.h"
 #include "../arch/cpu.h"
 #include "../include/uapi/errors.h"
 #include "../logger/logger.h"
@@ -6,7 +7,6 @@
 #include "../drivers/timer.h"
 #include "../proc/process/process.h"
 #include "../klib/string.h"
-#include "../memory/virtual/vmm.h"
 
 #include "../include/uapi/syscall.h"
 #include "../include/uapi/key_event.h"
@@ -32,19 +32,9 @@ static void sys_log_proc(process_t *proc, int level) {
 
 
 static virt_addr_t sys_sbrk(int difference) {
-    process_t *p = running_process();
-    if (!p) return 0;
-    
-    virt_addr_t original_break = p->memory.user_heap.address + p->memory.user_heap.size;
-
-    if (difference > 0) {
-        difference = vmm_round_up(difference);
-        virt_addr_t new_break = p->memory.user_heap.address + p->memory.user_heap.size;
-        vmm_allocate_memory_range_this_pd(new_break, new_break + difference);
-        p->memory.user_heap.size += difference;
-    }
-
-    return original_break;
+    virt_addr_t new_break = 0;
+    error_t err = proc_sbrk(running_process(), difference, &new_break);
+    return err ? 0 : new_break;
 }
 static int sys_exit(int exit_code) {
     proc_exit(running_process(), exit_code);

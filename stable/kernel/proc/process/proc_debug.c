@@ -1,7 +1,9 @@
 #include "process.h"
+#include "proc_internal.h"
 #include "../procman/proclist.h"
 #include "../../logger/logger.h"
 #include "../../utils/assert.h"
+#include "../../include/macros.h"
 #include "../../memory/kheap/kheap.h"
 
 MODULE("PROC_DBG", LOG_LEVEL_DEBUG);
@@ -105,12 +107,28 @@ void dump_bytes(bool direct, uintptr_t address, int how_many) {
         log_debug("Dumping %d bytes at address 0x%x", how_many, address);
         log_debug_hex((void *)address, how_many, 0);
     } else {
-        size_t offset_in_page = address - vmm_round_down(address);
-        vmm_physpg_read(vmm_round_down(address), 0, buffer, 4096);
+        size_t offset_in_page = address - round_down_4k(address);
+        proc_deps.phys_page->read(proc_deps.phys_page, round_down_4k(address), 0, buffer, 4096);
         log_debug("Dumping %d bytes at address 0x%x", how_many, address);
         log_debug_hex(buffer + offset_in_page, how_many, 0);
     }
     kfree(buffer);
+}
+
+static void dump_region_contents(log_write_stream_t *stream, process_t *proc, const char *name, mem_region_t *reg) {
+    if (reg == NULL || reg->size == 0) return;
+
+    uint8_t buff[64];
+
+    memset(buff, 0, sizeof(buff));
+
+    phys_addr_t paddr = proc_deps.memory_mapper->resolve(proc_deps.memory_mapper, proc->memory.page_dir, reg->address);
+    proc_deps.phys_page->read(proc_deps.phys_page, paddr, 0, buff, sizeof(buff));
+
+    stream->printf(stream, "    %-9s %02x %02x %02x %02x %02x %02x %02x %02x  %02x %02x %02x %02x %02x %02x %02x %02x",
+        name,
+        buff[ 0], buff[ 1], buff[ 2], buff[ 3], buff[ 4], buff[ 5], buff[ 6], buff[ 7],
+        buff[ 8], buff[ 9], buff[10], buff[11], buff[12], buff[13], buff[14], buff[15]);
 }
 
 void proc_log_formatter(log_write_stream_t *stream, va_list args) {
@@ -133,7 +151,8 @@ void proc_log_formatter(log_write_stream_t *stream, va_list args) {
         ASSERT(child->parent == proc);
     }
 
-    stream->printf(stream, "- Memory: (proc_pd=0x%x, curr_pd=0x%x)", proc->memory.page_dir, vmm_get_current_page_dir());
+    page_dir_t curr_pd = proc_deps.paging->get_page_directory(proc_deps.paging);
+    stream->printf(stream, "- Memory: (proc_pd=0x%x, curr_pd=0x%x)", proc->memory.page_dir, curr_pd);
     stream->printf(stream, "    Region       Address          To        Size    KB  Usr  Wrt  Usage");
     format_mem_region(stream, "kstack", &proc->memory.ring0_stack);
     format_mem_region(stream, "ustack", &proc->memory.user_stack);
@@ -142,7 +161,26 @@ void proc_log_formatter(log_write_stream_t *stream, va_list args) {
     if (!mem_region_is_empty(&proc->memory.elf_sections[1])) format_mem_region(stream, "elf #1", &proc->memory.elf_sections[1]);
     if (!mem_region_is_empty(&proc->memory.elf_sections[2])) format_mem_region(stream, "elf #2", &proc->memory.elf_sections[2]);
     if (!mem_region_is_empty(&proc->memory.elf_sections[3])) format_mem_region(stream, "elf #3", &proc->memory.elf_sections[3]);
+
+    // dump some data as well, for debugging
+    // dump_region_contents(stream, proc, "kstack", &proc->memory.ring0_stack);
+    // dump_region_contents(stream, proc, "ustack", &proc->memory.user_stack);
+    // dump_region_contents(stream, proc, "uheap",  &proc->memory.user_heap);
+    dump_region_contents(stream, proc, "elf #0", &proc->memory.elf_sections[0]);
+    dump_region_contents(stream, proc, "elf #1", &proc->memory.elf_sections[1]);
+    dump_region_contents(stream, proc, "elf #2", &proc->memory.elf_sections[2]);
+    dump_region_contents(stream, proc, "elf #3", &proc->memory.elf_sections[3]);
     
+    // show how the regions are mapped?
+    stream->printf(stream, "user stack VM mapping");
+    proc_deps.memory_mapper->format_region_mapping(proc_deps.memory_mapper, proc->memory.page_dir, &proc->memory.user_stack, stream);
+    stream->printf(stream, "user heap VM mapping");
+    proc_deps.memory_mapper->format_region_mapping(proc_deps.memory_mapper, proc->memory.page_dir, &proc->memory.user_heap, stream);
+    stream->printf(stream, "elf #0 mapping");
+    proc_deps.memory_mapper->format_region_mapping(proc_deps.memory_mapper, proc->memory.page_dir, &proc->memory.elf_sections[0], stream);
+    stream->printf(stream, "elf #1 mapping");
+    proc_deps.memory_mapper->format_region_mapping(proc_deps.memory_mapper, proc->memory.page_dir, &proc->memory.elf_sections[1], stream);
+
     // trapframe will always be in ring0_stack, therefore always identity mapped
     c_frame_t *cframe = proc_get_c_frame(proc);
     stream->printf(stream, "- C-frame frame (ring0_esp=0x%08x)", proc->memory.ring0_esp);
@@ -169,5 +207,50 @@ void proc_log_formatter(log_write_stream_t *stream, va_list args) {
         stream->printf(stream, "    (none found)");
 
     stream->printf(stream, "- Memory mapping (pd=0x%08x)", proc->memory.page_dir);
-    stream->print_fmt(stream, "   ", vmm_pagedir_log_formatter, proc->memory.page_dir);
+    proc_deps.memory_mapper->format_memory_mapping(proc_deps.memory_mapper, proc->memory.page_dir, stream);
+}
+
+void proc_regions_log_formatter(log_write_stream_t *stream, va_list args) {
+    process_t *proc = va_arg(args, process_t *);
+
+    stream->printf(stream, "Process ptr=0x%x, pid=%d, ppipd=%d, name='%s'", 
+        proc,
+        proc_get_pid(proc),
+        proc_get_ppid(proc),
+        proc->name
+    );
+
+    page_dir_t curr_pd = proc_deps.paging->get_page_directory(proc_deps.paging);
+    stream->printf(stream, "- Memory: (proc_pd=0x%x, curr_pd=0x%x)", proc->memory.page_dir, curr_pd);
+    stream->printf(stream, "    Region       Address          To        Size    KB  Usr  Wrt  Usage");
+    format_mem_region(stream, "kstack", &proc->memory.ring0_stack);
+    format_mem_region(stream, "ustack", &proc->memory.user_stack);
+    format_mem_region(stream, "uheap", &proc->memory.user_heap);
+    if (!mem_region_is_empty(&proc->memory.elf_sections[0])) format_mem_region(stream, "elf #0", &proc->memory.elf_sections[0]);
+    if (!mem_region_is_empty(&proc->memory.elf_sections[1])) format_mem_region(stream, "elf #1", &proc->memory.elf_sections[1]);
+    if (!mem_region_is_empty(&proc->memory.elf_sections[2])) format_mem_region(stream, "elf #2", &proc->memory.elf_sections[2]);
+    if (!mem_region_is_empty(&proc->memory.elf_sections[3])) format_mem_region(stream, "elf #3", &proc->memory.elf_sections[3]);
+
+    // dump some data as well, for debugging
+    // dump_region_contents(stream, proc, "kstack", &proc->memory.ring0_stack);
+    // dump_region_contents(stream, proc, "ustack", &proc->memory.user_stack);
+    // dump_region_contents(stream, proc, "uheap",  &proc->memory.user_heap);
+    dump_region_contents(stream, proc, "elf #0", &proc->memory.elf_sections[0]);
+    dump_region_contents(stream, proc, "elf #1", &proc->memory.elf_sections[1]);
+    dump_region_contents(stream, proc, "elf #2", &proc->memory.elf_sections[2]);
+    dump_region_contents(stream, proc, "elf #3", &proc->memory.elf_sections[3]);
+    
+    // show how the regions are mapped?
+    stream->printf(stream, "user stack VM mapping");
+    proc_deps.memory_mapper->format_region_mapping(proc_deps.memory_mapper, proc->memory.page_dir, &proc->memory.user_stack, stream);
+    stream->printf(stream, "user heap VM mapping");
+    proc_deps.memory_mapper->format_region_mapping(proc_deps.memory_mapper, proc->memory.page_dir, &proc->memory.user_heap, stream);
+    stream->printf(stream, "elf #0 mapping");
+    proc_deps.memory_mapper->format_region_mapping(proc_deps.memory_mapper, proc->memory.page_dir, &proc->memory.elf_sections[0], stream);
+    stream->printf(stream, "elf #1 mapping");
+    proc_deps.memory_mapper->format_region_mapping(proc_deps.memory_mapper, proc->memory.page_dir, &proc->memory.elf_sections[1], stream);
+
+    // now all the vm mappings on the process
+    // stream->printf(stream, "- Memory mapping (pd=0x%08x)", proc->memory.page_dir);
+    // proc_deps.memory_mapper->format_memory_mapping(proc_deps.memory_mapper, proc->memory.page_dir, stream);
 }

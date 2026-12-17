@@ -13,7 +13,8 @@
 #include "drivers/serial.h"
 #include "devices/tty/console_mgr.h"
 #include "memory/kernel_memory_map.h"
-#include "memory/virtual/vmm.h"
+#include "memory/virtual/vm_bits.h"
+#include "memory/virtual/memory_mapper.h"
 #include "memory/kheap/kheap.h"
 #include "logger/logger.h"
 #include "logger/mem_log.h"
@@ -61,28 +62,43 @@
 
 MODULE("MAIN", LOG_LEVEL_INFO);
 
-
 static void print_stage2_boot_info(boot_info_t *info);
-static page_allocator_t *initialize_physical_memory(boot_info_t *info, kernel_memory_map_t *kmm);
-static mount_table_t *initialize_storage_and_file_systems();
+static void populate_kernel_memory_map(boot_info_t *info, int kernel_reserved_megabytes, kernel_memory_map_t *map);
+static void initialize_physical_memory_allocator(boot_info_t *info, kernel_memory_map_t *map, page_allocator_t **allocator_ptr);
+static void initialize_virtual_memory_mapper(kernel_memory_map_t *map, page_allocator_t *allocator, physical_page_ops_t **phys_pg_ptr, paging_control_t **paging_ptr, memory_mapper_t **mapper_ptr);
+static void bootstrap_kernel_pd_and_start_paging(kernel_memory_map_t *map, paging_control_t *pc);
+static mount_table_t *initialize_storage_and_file_systems(page_dir_t kernel_pd, page_allocator_t *pa, memory_mapper_t *mm);
 static void launch_initial_process(mount_table_t *mt, boot_info_t *boot);
 static void set_log_level_from_cmdline();
 static void check_and_run_unit_tests();
-static void check_and_run_kshell(kernel_memory_map_t *kmm);
+static void check_and_run_kshell(kernel_memory_map_t *map);
 
 
-static boot_info_t saved_multiboot_info;
-static kernel_memory_map_t kernel_mmap;
-// TODO: here, we should have a struct with pointers to all the subsystems (pmm, vmm, kheap, vfs, proc)
+
+
+static struct kernel_systems {
+    boot_info_t boot_info;
+    kernel_memory_map_t kernel_mmap;
+
+    page_allocator_t *page_allocator;
+    paging_control_t *paging_control;
+    physical_page_ops_t *phys_page;
+    memory_mapper_t *memory_mapper;
+    
+    // kernel heap
+    // process manager
+    // virtual file system
+    // devices manager (?)
+
+    mount_table_t *mount_table;
+} ks;
+
 
 
 void kernel_main(boot_info_t* boot)
 {
     // interrupts are disabled, nmi is also disabled
     // to allow us to set up our Interrupt Table
-
-    kernel_memory_map_t *kmm = &kernel_mmap;
-    const mem_region_t *region;
 
     // initialize in-memory log
     init_logger();
@@ -98,8 +114,8 @@ void kernel_main(boot_info_t* boot)
     log_info("Version %s, (%s), built %s", VERSION, GIT_HASH, DATE_BUILT);
 
     print_stage2_boot_info(boot);
-    memcpy((char *)&saved_multiboot_info, (char *)boot, sizeof(boot_info_t));
-    kcmd_parse(saved_multiboot_info.cmdline);
+    memcpy((char *)&ks.boot_info, (char *)boot, sizeof(boot_info_t));
+    kcmd_parse(ks.boot_info.cmdline);
     set_log_level_from_cmdline();
 
     log_info("Initializing Global Descriptor Table...");
@@ -117,42 +133,57 @@ void kernel_main(boot_info_t* boot)
     log_info("Initializing Real Time Clock...");
     init_real_time_clock(15);
 
-    log_info("Initializing Physical Memory Manager...");
-    page_allocator_t *page_allocator = initialize_physical_memory(boot, kmm);
-
     log_info("Initializing Serial Port 1 for logging...");
     init_serial_port(0);
 
     log_info("Switching logging to serial port");
     panic_set_writer(serial_panic_writer);
     logger_add_appender(serial_log_appender, NULL, LOG_LEVEL_TRACE);
-    
+
+
+
+
+    log_info("Initializing Kernel Memory Map...");
+    populate_kernel_memory_map(&ks.boot_info, 32, &ks.kernel_mmap);
+    log_info_fmt(kernel_memory_map_formatter, "", &ks.kernel_mmap);
+
     log_info("Initializing Kernel Heap...");
-    region = mem_regions_find_by_usage(&kmm->regions, REGION_USAGE_HEAP);
+    const mem_region_t *region = mem_regions_find_by_usage(&ks.kernel_mmap.regions, REGION_USAGE_HEAP);
     if (region == NULL) panic("No heap in kernel memory map");
     init_kernel_heap((void *)region->address, region->size);
 
-    log_info("Initializing virtual memory mapping...");
-    region = mem_regions_find_by_usage(&kmm->regions, REGION_USAGE_VMM_DATA);
-    if (region == NULL) panic("No mapping pages in kernel memory map");
-    vmm_initialize(page_allocator, kmm->reserved_start, kmm->reserved_end, region->address, region->size);
-    
+    log_info("Initializing Physical Memory Manager...");
+    initialize_physical_memory_allocator(boot, &ks.kernel_mmap, &ks.page_allocator);
+
+    log_info("Initializing Virtual Memory Mapping...");
+    initialize_virtual_memory_mapper(&ks.kernel_mmap, ks.page_allocator, &ks.phys_page, &ks.paging_control, &ks.memory_mapper);
+
+    log_info("Creating kernel PD and enabling memory paging...");
+    bootstrap_kernel_pd_and_start_paging(&ks.kernel_mmap, ks.paging_control);
+
     log_info("Enabling interrupts & NMI...");
     sti();
     enable_nmi();
     
     log_info("Detecting PCI devices...");
-    discover_all_pci_devices();
+    discover_all_pci_devices(&ks.memory_mapper);
     log_all_pci_devices();
     
     log_info("Initializing file system...");
-    mount_table_t *mt = initialize_storage_and_file_systems();
+    ks.mount_table = initialize_storage_and_file_systems(ks.kernel_mmap.kernel_page_dir, ks.page_allocator, ks.memory_mapper);
     
     log_info("Initializing multi-tasking...");
+    initialize_proc((process_dependencies_t){
+        .kernel_pd = ks.kernel_mmap.kernel_page_dir,
+        .allocator = ks.page_allocator,
+        .memory_mapper = ks.memory_mapper,
+        .phys_page = ks.phys_page,
+        .paging = ks.paging_control,
+    });
     init_multitasking();
     
     check_and_run_unit_tests();
-    check_and_run_kshell(kmm);
+    check_and_run_kshell(&ks.kernel_mmap);
     
     log_info("Giving the console to console manager...");
     logger_remove_appender(screen_log_appender, NULL);
@@ -164,7 +195,7 @@ void kernel_main(boot_info_t* boot)
     logger_add_appender(vconsole_log_appender, console_mgr_get_vconsole(4), LOG_LEVEL_INFO);
 
     // create desired tasks here (init, logic, sh, etc)
-    launch_initial_process(mt, boot);
+    launch_initial_process(ks.mount_table, boot);
 
     // start_multitasking() will never return
     log_info("Starting multitasking, goodbye from main()");
@@ -224,77 +255,81 @@ extern char _segment_zero_data_end[];
 extern char _linker_end_address[];
 
 
-static void populate_kernel_memory_map(boot_info_t *info, kernel_memory_map_t *kmm) {
+static uintptr_t map_add_region(kernel_memory_map_t *map, uintptr_t *addr_ptr, size_t size, const char *name, region_flags_t flags) {
+    uintptr_t base_address = *addr_ptr;
+    size = round_up_4k(size);
+
+    mem_region_t region = mem_region_kernel_other(base_address, size, name, flags);
+    mem_regions_add(&map->regions, region);
+
+    (*addr_ptr) += size;
+    return base_address;
+}
+
+static virt_addr_t kernel_allocate_work_page(kernel_memory_map_t *map) {
+    if (map->pt_pages.allocated >= map->pt_pages.total)
+        panic("Cannot allocate work page from kernel. All pages already allocated.");
+
+    virt_addr_t page = map->pt_pages.base_address + map->pt_pages.allocated * PAGE_SIZE;
+    map->pt_pages.allocated += 1;
+    return page;
+}
+
+static void populate_kernel_memory_map(boot_info_t *info, int kernel_reserved_megabytes, kernel_memory_map_t *map) {
     mem_region_t region;
+    ASSERT(kernel_reserved_megabytes >= 4 && kernel_reserved_megabytes <= 128);
 
     // find highest memory address of machine, cap at 4GB
-    kmm->machine_max_memory_address = 0;
+    map->machine_max_memory_address = 0;
     for (uint32_t i = 0; i < info->mem.count; i++) {
         uint64_t entry_top64 = info->mem.entries[i].base + info->mem.entries[i].length - 1;
-        if (entry_top64 > kmm->machine_max_memory_address)
-            kmm->machine_max_memory_address = entry_top64;
+        if (entry_top64 > map->machine_max_memory_address)
+            map->machine_max_memory_address = entry_top64;
     }
 
-    kmm->reserved_start = 0;
-    kmm->reserved_end = 64 * MB; // arbitrary, between 8MB..128MB
+    map->reserved_start = 0;
+    map->reserved_end = kernel_reserved_megabytes * MB; // arbitrary, between 8MB..128MB
     
-    mem_regions_add(&kmm->regions, mem_region_kernel_other((phys_addr_t)&_segment_text_start, (size_t)(_segment_text_end - _segment_text_start), ".code", REGION_USAGE_CODE));
-    mem_regions_add(&kmm->regions, mem_region_kernel_other((phys_addr_t)&_segment_init_data_start, (size_t)(_segment_init_data_end- _segment_init_data_start), ".data", REGION_USAGE_DATA));
-    mem_regions_add(&kmm->regions, mem_region_kernel_other((phys_addr_t)&_segment_zero_data_start, (size_t)(_segment_zero_data_end - _segment_zero_data_start), ".bss", REGION_USAGE_BSS));
-    mem_regions_add(&kmm->regions, mem_region_kernel_other((phys_addr_t)&_segment_rodata_start, (size_t)(_segment_rodata_end - _segment_rodata_start), ".rodata", REGION_USAGE_RODATA));
-    mem_regions_add(&kmm->regions, mem_region_kernel_other((phys_addr_t)_segment_rodata_end, (size_t)(KERNEL_STACK_TOP - (size_t)&_segment_rodata_end), "stack", REGION_USAGE_STACK));
+    mem_regions_add(&map->regions, mem_region_kernel_other((phys_addr_t)&_segment_text_start, (size_t)(_segment_text_end - _segment_text_start), ".code", REGION_USAGE_CODE));
+    mem_regions_add(&map->regions, mem_region_kernel_other((phys_addr_t)&_segment_init_data_start, (size_t)(_segment_init_data_end - _segment_init_data_start), ".data", REGION_USAGE_DATA));
+    mem_regions_add(&map->regions, mem_region_kernel_other((phys_addr_t)&_segment_zero_data_start, (size_t)(_segment_zero_data_end - _segment_zero_data_start), ".bss", REGION_USAGE_BSS));
+    mem_regions_add(&map->regions, mem_region_kernel_other((phys_addr_t)&_segment_rodata_start, (size_t)(_segment_rodata_end - _segment_rodata_start), ".rodata", REGION_USAGE_RODATA));
+    mem_regions_add(&map->regions, mem_region_kernel_other((phys_addr_t)_segment_rodata_end, (size_t)(KERNEL_STACK_TOP - (size_t)&_segment_rodata_end), "stack", REGION_USAGE_STACK));
 
-    // this is our starting point, we no longer limited by real mode.
+    // this is our starting point, we are no longer limited by real mode.
     phys_addr_t addr = 1 * MB;
     size_t size;
 
-    // we need area for the pmm to store bitmaps etc, 4GB --> 1M pages --> 132kb -> 32 pages
-    // size = round_up_4k(pmm_get_desired_work_area_size(kmm->machine_max_memory_address));
-    size = round_up_4k(page_allocator_workspace_needed(kmm->machine_max_memory_address));
-    region = mem_region_kernel_other(addr, size, "pmm_data", REGION_USAGE_PMM_DATA);
-    mem_regions_add(&kmm->regions, region);
-    addr += region.size;
+    map->kernel_page_dir  = map_add_region(map, &addr, PAGE_SIZE, "kpdir", REGION_USAGE_KERN_PD);    // normally 0x100000, 1MB
+    map->work_page_a_addr = map_add_region(map, &addr, PAGE_SIZE, "wkpg-a", REGION_USAGE_WORK_PAGE); // normally 0x101000
+    map->work_page_b_addr = map_add_region(map, &addr, PAGE_SIZE, "wkpg-b", REGION_USAGE_WORK_PAGE); // normally 0x102000
+    
+    // we need page tables. Enough for reserved area and possible PCI bus, MMIO, etc
+    int pt_pages = (kernel_reserved_megabytes / 4) + 32; // each page covers 4MB of data
+    map->pt_pages.base_address = map_add_region(map, &addr, PAGE_SIZE * pt_pages, "pt-pages", REGION_USAGE_WORK_PAGE);
+    map->pt_pages.total = pt_pages;
+    map->pt_pages.allocated = 0;
 
-    // we need a few pages for pages mapping
-    size = round_up_4k(vmm_get_desired_work_area_size());
-    region = mem_region_kernel_other(addr, size, "vmm_data", REGION_USAGE_VMM_DATA);
-    mem_regions_add(&kmm->regions, region);
+    // give allocator what it needs to work.
+    size = round_up_4k(page_allocator_workspace_needed(map->machine_max_memory_address));
+    region = mem_region_kernel_other(addr, size, "pg_alloc", REGION_USAGE_PMM_DATA);
+    mem_regions_add(&map->regions, region);
     addr += region.size;
 
     // we need heap as well
-    region = mem_region_kernel_other(addr, 8 * MB, "heap", REGION_USAGE_HEAP);
-    mem_regions_add(&kmm->regions, region);
+    region = mem_region_kernel_other(addr, 8 * MB, "kheap", REGION_USAGE_HEAP);
+    mem_regions_add(&map->regions, region);
     addr += region.size;
 }
 
-static page_allocator_t *initialize_physical_memory(boot_info_t *info, kernel_memory_map_t *kmm) {
+static void initialize_physical_memory_allocator(boot_info_t *info, kernel_memory_map_t *map, page_allocator_t **allocator_ptr) {
 
-    populate_kernel_memory_map(info, kmm);
-    log_info_fmt(kernel_memory_map_formatter, "", kmm);
-    vmm_set_kernel_map_for_debugging(kmm);
-
-    const mem_region_t *region = mem_regions_find_by_usage(&kmm->regions, REGION_USAGE_PMM_DATA);
+    const mem_region_t *region = mem_regions_find_by_usage(&map->regions, REGION_USAGE_PMM_DATA);
     if (region == NULL) panic("No pmm area in kernel memory map");
-
-    // // now we can initialize
-    // pmm_initialize(kmm->machine_max_memory_address, region->address, region->size);
-    // for (uint32_t i = 0; i < info->mem.count; i++) {
-    //     e820_memory_entry *entry = &info->mem.entries[i];
-    //     if (entry->type != MEMORY_TYPE_AVAILABLE)
-    //         continue;
-        
-    //     pmm_mark_region_system_available((phys_addr_t)entry->base, (size_t)entry->length);
-    // }
-    // pmm_mark_region_kernel_reserved(kmm->reserved_start, kmm->reserved_end - kmm->reserved_start);
-    // pmm_finish_initialization();
-
-    // log_info_fmt(pmm_data_formatter, "", NULL);
-
-    // . . . 
 
     mem_t allocator_workspace = { .addr = region->address, .size = region->size };
     mem_t kernel_reserved_items[] = {
-        { .addr = kmm->reserved_start, .size = kmm->reserved_end - kmm->reserved_start }
+        { .addr = map->reserved_start, .size = map->reserved_end - map->reserved_start }
     };
     mem_list_t kernel_reserved_list = { .items = kernel_reserved_items, .count = array_len(kernel_reserved_items) };
 
@@ -313,13 +348,62 @@ static page_allocator_t *initialize_physical_memory(boot_info_t *info, kernel_me
     }
     
     page_allocator_t *allocator = create_page_allocator(
-        round_up_4k(kmm->machine_max_memory_address), 
+        round_up_4k(map->machine_max_memory_address), 
         allocator_workspace,
         system_available_list,
         kernel_reserved_list
     );
 
-    return allocator;
+    *allocator_ptr = allocator;
+}
+
+static void initialize_virtual_memory_mapper(kernel_memory_map_t *map, page_allocator_t *allocator, physical_page_ops_t **phys_pg_ptr, paging_control_t **paging_ptr, memory_mapper_t **mapper_ptr) {
+
+    recursive_map_window_t *rmw = create_recursive_map_window();
+    paging_control_t *pc = create_paging_control();
+    physical_page_ops_t *pp = create_physical_page_ops(rmw, pc, map->work_page_a_addr, map->work_page_b_addr);
+    page_table_access_t *ptaccess = create_page_table_access(rmw, pc, pp);
+    memory_mapper_t *mm = create_memory_mapper(allocator, ptaccess, pp, map->kernel_page_dir);
+
+    *phys_pg_ptr = pp;
+    *paging_ptr = pc;
+    *mapper_ptr = mm;
+}
+
+static void bootstrap_kernel_pd_and_start_paging(kernel_memory_map_t *map, paging_control_t *pc) {
+    ASSERT(map->kernel_page_dir != 0 && vm_is_page_aligned(map->kernel_page_dir));
+
+    // we need to bootstrap kernel's page directory.
+    memset((void *)map->kernel_page_dir, 0, PAGE_SIZE);
+    // mapping the recursive window, so it can be accessed from any process
+    vm_set_entry(map->kernel_page_dir, 1023, vm_create_page_dir_entry(map->kernel_page_dir, false, true, true));
+
+    // map the whole kernel reserved area
+    for (virt_addr_t kern_page_addr = map->reserved_start; kern_page_addr < map->reserved_end; kern_page_addr += PAGE_SIZE) {
+        if (kern_page_addr == 0) continue; // first page unmapped, to catch null pointer access / execution faults.
+        
+        // find current PD entry
+        int pd_index = vm_page_dir_index(kern_page_addr);
+        uint32_t pd_entry = vm_get_entry(map->kernel_page_dir, pd_index);
+
+        // ensure page table is present
+        if (!vm_is_entry_present(pd_entry)) {
+            phys_addr_t new_page = kernel_allocate_work_page(map);
+            if (!new_page) panic("Could not allocate page table");
+            memset((void *)new_page, 0, PAGE_SIZE);
+            vm_set_entry(map->kernel_page_dir, pd_index, new_page | VM_BIT_RW | VM_BIT_PRESENT);
+        }
+
+        // set entry for this page in the page table
+        pd_entry = vm_get_entry(map->kernel_page_dir, pd_index);
+        ASSERT(vm_is_entry_present(pd_entry));
+        phys_addr_t pt_addr = vm_get_entry_address(pd_entry);
+        int pt_index = vm_page_table_index(kern_page_addr);
+        vm_set_entry(pt_addr, pt_index, kern_page_addr | VM_BIT_RW | VM_BIT_PRESENT);
+    }
+
+    pc->set_page_directory(pc, map->kernel_page_dir);
+    pc->enable_paging(pc);
 }
 
 static void print_stage2_boot_info(boot_info_t *info) {
@@ -346,14 +430,14 @@ static void print_stage2_boot_info(boot_info_t *info) {
         info->fb.pitch);
 }
 
-static mount_table_t *initialize_storage_and_file_systems() {
+static mount_table_t *initialize_storage_and_file_systems(page_dir_t kernel_pd, page_allocator_t *pa, memory_mapper_t *mm) {
     error_t err;
     int count;
     block_device_t *dev;
 
     // iterate over discovered PCI devs, instantiate & register devices
     discover_and_register_all_ata_block_devices(&pci_devices_list);
-    discover_and_register_all_sata_block_devices(&pci_devices_list);
+    discover_and_register_all_sata_block_devices(&pci_devices_list, kernel_pd, pa, mm);
 
     list_foreach(&block_devices_list, block_device_t, dev) {
         discover_and_register_legacy_partition_block_devices(dev);
@@ -468,11 +552,11 @@ static void check_and_run_unit_tests() {
 #endif // INCLUDE_UNIT_TESTS
 }
 
-static void check_and_run_kshell(kernel_memory_map_t *kmm) {
+static void check_and_run_kshell(kernel_memory_map_t *map) {
     bool shell_wanted = kcmd_has("kshell") || kcmd_has("shell");
 
     if (shell_wanted) {
-        kshell_set_kernel_map_for_debugging(kmm);
+        kshell_set_kernel_map_for_debugging(map);
         kshell();
     }
 }

@@ -5,6 +5,9 @@
 #include "../physical/page_allocator.h"
 #include "page_table_access.h"
 #include "physical_page_ops.h"
+#include "vm_bits.h"
+#include "../mem_region.h"
+#include "../../logger/logger.h"
 
 
 typedef struct memory_mapper_t memory_mapper_t;
@@ -22,6 +25,8 @@ struct memory_mapper_t {
     error_t (*unmap)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, size_t page_count);
     phys_addr_t (*resolve)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr);
 
+    void (*format_memory_mapping)(memory_mapper_t *mapper, page_dir_t pd_addr, log_write_stream_t *stream);
+    void (*format_region_mapping)(memory_mapper_t *mapper, page_dir_t pd_addr, mem_region_t *region, log_write_stream_t *stream);
     error_t (*handle_page_fault)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t fault_vaddr, uint32_t fault_err_code);
 
     void *private_data;
@@ -33,7 +38,6 @@ memory_mapper_t *create_memory_mapper(
     physical_page_ops_t *phys_ops,
     page_dir_t kernel_pd
 );
-
 
 
 #endif // _MEMORY_MAPPER_H

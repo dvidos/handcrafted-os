@@ -7,8 +7,8 @@
 
 ## Later
 
+* Make all kernel unit tests pass, pass unit test context in there (e.g. name of test), convert to EXCLUDE_UNIT_TESTS for intellisense.
 * Make all usertests pass, expand them
-* Make all kernel unit tests pass
 * Shape up the shell a bit, so it works ok
 * Minimum editor, edit files, persist from session to session
 * In order to start a graphics manager:

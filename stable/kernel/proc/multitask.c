@@ -6,7 +6,6 @@
 #include "../drivers/clock.h"
 #include "../logger/logger.h"
 #include "../memory/kheap/kheap.h"
-#include "../memory/virtual/vmm.h"
 #include "../klib/string.h"
 #include "../klib/cpu_tools.h"
 #include "../utils/panic.h"

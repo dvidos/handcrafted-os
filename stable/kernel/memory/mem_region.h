@@ -9,16 +9,16 @@
  * Flags and usage description of a memory region.
  */
 typedef enum region_flags {
-    REGION_READ_ONLY       = 0x00,
-    REGION_WRITE_ENABLE    = 0x01,
+    REGION_READ_ONLY       = 0x0000,
+    REGION_WRITE_ENABLE    = 0x0001,
 
-    REGION_SUPERVISOR_ONLY = 0x00,
-    REGION_USER_ACCESSIBLE = 0x02,   // e.g. user procs have access or only kernel
+    REGION_SUPERVISOR_ONLY = 0x0000,
+    REGION_USER_ACCESSIBLE = 0x0002,   // e.g. user procs have access or only kernel
 
-    REGION_LOCAL_MAP       = 0x00,
-    REGION_GLOBAL_MAP      = 0x04,   // e.g. keep cache across different page directories
+    REGION_LOCAL_MAP       = 0x0000,
+    REGION_GLOBAL_MAP      = 0x0004,   // e.g. keep cache across different page directories
 
-    REGION_USAGE_MASK      = 0x00F0,
+    REGION_USAGE_MASK      = 0x03F0,
     REGION_USAGE_CODE      = 0x0010,
     REGION_USAGE_DATA      = 0x0020,
     REGION_USAGE_RODATA    = 0x0030,
@@ -31,7 +31,9 @@ typedef enum region_flags {
     REGION_USAGE_GUARD     = 0x00a0, // for heap or stack overflows
     REGION_USAGE_ELF       = 0x00b0, // loaded from ELF file
     REGION_USAGE_PMM_DATA  = 0x00c0, // pmm bitmap or other memory
-    REGION_USAGE_VMM_DATA  = 0x00d0, // addresses used for temp page mapping etc
+    REGION_USAGE_KERN_PD   = 0x00d0, // kernel page directory
+    REGION_USAGE_WORK_PAGE = 0x00e0, // work page for swapping physical pages
+    REGION_USAGE_PT_PAGE   = 0x00f0, // pages used as page tables in kernel
 } region_flags_t;
 
 

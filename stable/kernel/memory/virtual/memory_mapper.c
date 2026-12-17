@@ -2,6 +2,7 @@
 #include "../../utils/assert.h"
 #include "../../include/macros.h"
 #include "../../logger/logger.h"
+#include "../mem_region.h"
 #include "vm_bits.h"
 
 
@@ -38,6 +39,9 @@ static error_t mm_create_address_space(memory_mapper_t *mapper, page_dir_t *out_
 
         mm->indexer->set_dir_entry(mm->indexer, (page_dir_t)new_pd, idx, kpde);
     }
+
+    // set the recursive reference from PD to itself (this bug took 3 days to find)
+    mm->indexer->set_dir_entry(mm->indexer, (page_dir_t)new_pd, 1023, vm_create_page_dir_entry(new_pd, true, true, true));
 
     *out_pd = (page_dir_t)new_pd;
     return OK;
@@ -111,8 +115,10 @@ static error_t ensure_page_table_exists(memory_mapper_private_data_t *mm, page_d
 
     mm->phys_ops->clear(mm->phys_ops, pt_addr);
 
-    // PD/PT frames are reclained anyway, no need to mark SW_MANAGED
+    // PD/PT frames are reclaimed anyway, no need to mark SW_MANAGED
     uint32_t new_pd_entry = vm_create_page_dir_entry((uintptr_t)pt_addr, user_accessible, true, true);
+
+    log_debug("ensure_page_table_exists(): adding new page table at phys 0x%08x in pd_idx=%d, using entry 0x%08x", pt_addr, pd_idx, new_pd_entry);
     mm->indexer->set_dir_entry(mm->indexer, pd_addr, pd_idx, new_pd_entry);
     return OK;
 }
@@ -124,6 +130,8 @@ static error_t mm_map_anonymous(memory_mapper_t *mapper, page_dir_t pd_addr, vir
 
     if (pd_addr == 0 || vaddr == 0 || page_count == 0 || !vm_is_page_aligned(vaddr) || (vm_bits & ~VM_MAP_ANON_ALLOWED_BITS))
         return ERR_INVALID_ARG;
+
+    log_debug("pd_addr=0x%08x, vaddr=0x%08x, page_count=%d, vm_bits=0x%03x", pd_addr, vaddr, page_count, vm_bits);
 
     // we don't need continuous physical pages, we're flexible
     virt_addr_t curr_vaddr = vaddr;
@@ -150,8 +158,9 @@ static error_t mm_map_anonymous(memory_mapper_t *mapper, page_dir_t pd_addr, vir
         }
 
         mm->phys_ops->clear(mm->phys_ops, paddr);
-        uint32_t entry = vm_create_page_table_entry((uintptr_t)paddr, vm_bits | VM_BIT_PRESENT | VM_ALLOCATOR_MANAGED);
+        uint32_t entry = vm_create_page_table_entry((uintptr_t)paddr, vm_bits | VM_BIT_PRESENT | VM_BIT_ALLOCATOR_MANAGED);
 
+        log_debug("mm_map_anonymous(): adding new entry 0x%08x, at pd[%d].pt[%d]", entry, pd_idx, pt_idx);
         mm->indexer->set_table_entry(mm->indexer, pd_addr, pd_idx, pt_idx, entry);
         mm->indexer->invalidate_if_active(mm->indexer, pd_addr, curr_vaddr);
         curr_vaddr += PAGE_SIZE;
@@ -163,7 +172,41 @@ static error_t mm_map_anonymous(memory_mapper_t *mapper, page_dir_t pd_addr, vir
 static error_t mm_map_fixed(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, phys_addr_t paddr, size_t page_count, uint32_t vm_bits) {
     ASSERT(mapper != NULL && mapper->private_data != NULL);
     memory_mapper_private_data_t *mm = (memory_mapper_private_data_t *)mapper->private_data;
-    return ERR_NOT_IMPLEMENTED;
+
+    if (pd_addr == 0 || vaddr == 0 || paddr == 0 || page_count == 0 || !vm_is_page_aligned(vaddr) || !vm_is_page_aligned(paddr) || (vm_bits & ~VM_MAP_FIXED_ALLOWED_BITS))
+        return ERR_INVALID_ARG;
+
+    virt_addr_t curr_vaddr = vaddr;
+    phys_addr_t curr_paddr = paddr;
+    error_t err;
+
+    for (size_t page_no = 0; page_no < page_count; page_no++) {
+        uint32_t pd_idx = vm_page_dir_index(curr_vaddr);
+        uint32_t pt_idx = vm_page_table_index(curr_vaddr);
+
+        err = ensure_page_table_exists(mm, pd_addr, pd_idx, (vm_bits & VM_BIT_USER));
+        if (err) {
+            if (page_no > 0) mapper->unmap(mapper, pd_addr, vaddr, page_no);
+            return err;
+        }
+
+        uint32_t existing = mm->indexer->get_table_entry(mm->indexer, pd_addr, pd_idx, pt_idx);
+        if (vm_is_entry_present(existing)) {
+            if (page_no > 0) mapper->unmap(mapper, pd_addr, vaddr, page_no);
+            return ERR_ALREADY_EXISTS;
+        }
+
+        // important: this is *NOT* allocator managed
+        uint32_t entry = vm_create_page_table_entry((uintptr_t)curr_paddr, vm_bits | VM_BIT_PRESENT);
+
+        mm->indexer->set_table_entry(mm->indexer, pd_addr, pd_idx, pt_idx, entry);
+        mm->indexer->invalidate_if_active(mm->indexer, pd_addr, curr_vaddr);
+
+        curr_vaddr += PAGE_SIZE;
+        curr_paddr += PAGE_SIZE;
+    }
+
+    return OK;
 }
 
 static error_t mm_map_shared(memory_mapper_t *mapper, page_dir_t src_pd, virt_addr_t src_vaddr, page_dir_t dst_pd, virt_addr_t dst_vaddr, size_t page_count, uint32_t vm_bits) {
@@ -221,7 +264,184 @@ static error_t mm_unmap(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t
 static phys_addr_t mm_resolve(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr) {
     ASSERT(mapper != NULL && mapper->private_data != NULL);
     memory_mapper_private_data_t *mm = (memory_mapper_private_data_t *)mapper->private_data;
-    return 0;
+
+    if (pd_addr == 0 || mm->phys_ops == NULL)
+        return 0;
+
+    uint32_t pd_idx = (vaddr >> 22) & VM_1024_INDEX_MASK;
+    uint32_t pt_idx = (vaddr >> 12) & VM_1024_INDEX_MASK;
+
+    uint32_t pde = mm->phys_ops->get_entry(mm->phys_ops, (phys_addr_t)pd_addr, pd_idx);
+    if (!(pde & VM_BIT_PRESENT))
+        return 0; // not mapped
+
+    phys_addr_t pt_phys = (phys_addr_t)(pde & VM_ADDR_MASK);
+    uint32_t pte = mm->phys_ops->get_entry(mm->phys_ops, (phys_addr_t)pt_phys, pt_idx);
+    if (!(pte & VM_BIT_PRESENT))
+        return 0; // not mapped
+
+    return (phys_addr_t)((pte & VM_ADDR_MASK) | (vaddr & VM_4K_MASK));
+}
+
+static void mm_format_memory_mapping(memory_mapper_t *mapper, page_dir_t pd_addr, log_write_stream_t *stream) {
+    if (!mapper || !stream || pd_addr == 0)
+        return;
+    memory_mapper_private_data_t *mm = mapper->private_data;
+    if (!mm || !mm->phys_ops)
+        return;
+
+    uint32_t pde_table[VM_NUM_ENTRIES];
+    mm->phys_ops->read(mm->phys_ops, (phys_addr_t)pd_addr, 0, pde_table, sizeof(pde_table));
+
+    for (uint32_t pd_idx = 0; pd_idx < VM_NUM_ENTRIES; pd_idx++) {
+        uint32_t pde = pde_table[pd_idx];
+        if (!(pde & VM_BIT_PRESENT)) {
+            if ((pde & VM_BIT_RW) || (pde & VM_BIT_USER)) { stream->printf(stream, "    (pd[%d] not present, but bits RW=%d, US=%d)", pd_idx, (pde & VM_BIT_RW)?1:0, (pde & VM_BIT_USER)?1:0); }
+            continue;
+        }
+
+        uint32_t pd_flags = pde & ~(VM_ADDR_MASK | VM_DYNAMIC_STATUS_BITS);
+        uint32_t pt_paddr = pde & VM_ADDR_MASK;
+        uint32_t pt_table[VM_NUM_ENTRIES];
+        mm->phys_ops->read(mm->phys_ops, (phys_addr_t)pt_paddr, 0, pt_table, sizeof(pt_table));
+
+        for (uint32_t pt_idx = 0; pt_idx < VM_NUM_ENTRIES; pt_idx++) {
+            uint32_t pte = pt_table[pt_idx];
+            if (!(pte & VM_BIT_PRESENT)) {
+                if ((pte & VM_BIT_RW) || (pte & VM_BIT_USER)) { stream->printf(stream, "    (pd[%d].pt[%d] not present, but bits RW=%d, US=%d)", pd_idx, pt_idx, (pte & VM_BIT_RW)?1:0, (pte & VM_BIT_USER)?1:0); }
+                continue;
+            }
+
+            uint32_t range_start_idx = pt_idx;
+            uint32_t range_pt_flags = pte & ~(VM_ADDR_MASK | VM_DYNAMIC_STATUS_BITS);
+            uint32_t expected_phys = pte & VM_ADDR_MASK;
+            uint32_t range_phys_start = expected_phys;
+
+            // find end of range
+            while (pt_idx < VM_NUM_ENTRIES) {
+                uint32_t pte2 = pt_table[pt_idx];
+                uint32_t curr_paddr = pte2 & VM_ADDR_MASK;
+                uint32_t curr_pt_flags = pte2 & ~(VM_ADDR_MASK | VM_DYNAMIC_STATUS_BITS);
+
+                if (!(pte2 & VM_BIT_PRESENT) || curr_pt_flags != range_pt_flags || curr_paddr != expected_phys)
+                    break;
+
+                expected_phys += VM_PAGE_SIZE;
+                pt_idx++;
+            }
+
+            uint32_t page_count = pt_idx - range_start_idx;
+            uint32_t vaddr_start = (pd_idx << 22) | ((range_start_idx & VM_1024_INDEX_MASK) << 12);
+            uint32_t vaddr_end = vaddr_start + (page_count * VM_PAGE_SIZE);
+
+            stream->printf(
+                stream,
+                "    virt 0x%08x..0x%08x -> phys 0x%08x  %4u pages  PT:%c%c%c%c%c%c%c%c%c%c  PD:%c%c%c%c%c%c%c%c%c%c  PDE:0x%08x",
+                vaddr_start,
+                vaddr_end,
+                range_phys_start,
+                page_count,
+
+                (range_pt_flags & VM_BIT_ALLOCATOR_MANAGED) ? 'M' : '-',
+                (range_pt_flags & VM_BIT_GLOBAL) ? 'G' : '-',
+                (range_pt_flags & VM_BIT_PAT) ? 'P' : '-',
+                (range_pt_flags & VM_BIT_DIRTY) ? 'D' : 'x',
+                (range_pt_flags & VM_BIT_ACCESSED) ? 'A' : 'x',
+                (range_pt_flags & VM_BIT_CACHE_DISABLE) ? 'C' : '-',
+                (range_pt_flags & VM_BIT_PWT) ? 'W' : '-',
+                (range_pt_flags & VM_BIT_USER) ? 'U' : '-',
+                (range_pt_flags & VM_BIT_RW) ? 'W' : '-',
+                (range_pt_flags & VM_BIT_PRESENT) ? 'P' : '-',
+
+                (pd_flags & VM_BIT_ALLOCATOR_MANAGED) ? 'M' : '-',
+                (pd_flags & VM_BIT_GLOBAL) ? 'G' : '-',
+                (pd_flags & VM_BIT_PAT) ? 'P' : '-',
+                (pd_flags & VM_BIT_DIRTY) ? 'D' : 'x',
+                (pd_flags & VM_BIT_ACCESSED) ? 'A' : 'x',
+                (pd_flags & VM_BIT_CACHE_DISABLE) ? 'C' : '-',
+                (pd_flags & VM_BIT_PWT) ? 'W' : '-',
+                (pd_flags & VM_BIT_USER) ? 'U' : '-',
+                (pd_flags & VM_BIT_RW) ? 'W' : '-',
+                (pd_flags & VM_BIT_PRESENT) ? 'P' : '-',
+
+                ((pde & VM_ADDR_MASK))
+            );
+        }
+    }
+}
+
+static void mm_format_region_mapping(memory_mapper_t *mapper, page_dir_t pd_addr, mem_region_t *region, log_write_stream_t *stream) {
+    // for the whole region, without skipping.
+    if (!mapper || !stream || pd_addr == 0)
+        return;
+    memory_mapper_private_data_t *mm = mapper->private_data;
+    if (!mm || !mm->phys_ops)
+        return;
+
+    virt_addr_t vaddr_begin = region->address;
+    virt_addr_t vaddr_end = region->address + region->size;
+
+    uint32_t pd_idx_begin = vm_page_dir_index(vaddr_begin);
+    uint32_t pd_idx_end = vm_page_dir_index(vaddr_end) + 1;
+    for (uint32_t pd_idx = pd_idx_begin; pd_idx < pd_idx_end; pd_idx++) {
+        uint32_t pde = mm->phys_ops->get_entry(mm->phys_ops, pd_addr, pd_idx);
+        uint32_t pd_flags = pde & ~VM_ADDR_MASK;
+        phys_addr_t pt_addr = (pde & VM_ADDR_MASK);
+
+        // we still need to group similar PTEs
+        for (uint32_t pt_idx = 0; pt_idx < VM_NUM_ENTRIES; pt_idx++) {
+            virt_addr_t vaddr = vm_make_virtual_address(pd_idx, pt_idx);
+            if (vaddr < vaddr_begin || vaddr >= vaddr_end) continue;
+
+            uint32_t pte = mm->phys_ops->get_entry(mm->phys_ops, pt_addr, pt_idx);
+            uint32_t range_paddr_begin = pte & VM_ADDR_MASK;
+            uint32_t range_paddr_end = range_paddr_begin + PAGE_SIZE;
+            uint32_t range_flags = pte & ~VM_ADDR_MASK;
+
+            // as long as flags and mappings are as expected, expand range
+            while (pt_idx < VM_NUM_ENTRIES - 1) {
+                uint32_t next_pte = mm->phys_ops->get_entry(mm->phys_ops, pt_addr, pt_idx + 1);
+
+                uint32_t next_paddr = next_pte & VM_ADDR_MASK;
+                uint32_t next_flags = next_pte & ~VM_ADDR_MASK;
+                if (next_paddr != range_paddr_end || next_flags != range_flags)
+                    break; // this next entry not part of this group
+
+                range_paddr_end = next_paddr + PAGE_SIZE;
+                pt_idx++;
+            }
+
+            stream->printf(stream, "    virt 0x%08x..0x%08x -> phys 0x%08x..0x%08x  %4d pages  PT %c%c%c%c%c%c%c%c%c%c  PD %c%c%c%c%c%c%c%c%c%c",
+                vaddr, 
+                vaddr + (range_paddr_end - range_paddr_begin),
+                range_paddr_begin,
+                range_paddr_end,
+                (range_paddr_end - range_paddr_begin) / PAGE_SIZE,
+
+                (range_flags & VM_BIT_ALLOCATOR_MANAGED) ? 'M' : '-',
+                (range_flags & VM_BIT_GLOBAL) ? 'G' : '-',
+                (range_flags & VM_BIT_PAT) ? 'P' : '-',
+                (range_flags & VM_BIT_DIRTY) ? 'D' : '-',
+                (range_flags & VM_BIT_ACCESSED) ? 'A' : '-',
+                (range_flags & VM_BIT_CACHE_DISABLE) ? 'C' : '-',
+                (range_flags & VM_BIT_PWT) ? 'W' : '-',
+                (range_flags & VM_BIT_USER) ? 'U' : '-',
+                (range_flags & VM_BIT_RW) ? 'W' : '-',
+                (range_flags & VM_BIT_PRESENT) ? 'P' : '-',
+
+                (pd_flags & VM_BIT_ALLOCATOR_MANAGED) ? 'M' : '-',
+                (pd_flags & VM_BIT_GLOBAL) ? 'G' : '-',
+                (pd_flags & VM_BIT_PAT) ? 'P' : '-',
+                (pd_flags & VM_BIT_DIRTY) ? 'D' : '-',
+                (pd_flags & VM_BIT_ACCESSED) ? 'A' : '-',
+                (pd_flags & VM_BIT_CACHE_DISABLE) ? 'C' : '-',
+                (pd_flags & VM_BIT_PWT) ? 'W' : '-',
+                (pd_flags & VM_BIT_USER) ? 'U' : '-',
+                (pd_flags & VM_BIT_RW) ? 'W' : '-',
+                (pd_flags & VM_BIT_PRESENT) ? 'P' : '-'
+            );
+        }
+    }
 }
 
 static error_t mm_handle_page_fault(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t fault_vaddr, uint32_t fault_err_code) {
@@ -257,6 +477,8 @@ memory_mapper_t *create_memory_mapper(
     mapper_instance.unmap = mm_unmap;
     mapper_instance.resolve = mm_resolve;
     mapper_instance.handle_page_fault = mm_handle_page_fault;
+    mapper_instance.format_memory_mapping = mm_format_memory_mapping;
+    mapper_instance.format_region_mapping = mm_format_region_mapping;
     mapper_instance.private_data = &mapper_data;
 
     return &mapper_instance;
@@ -413,12 +635,12 @@ static void test_mm_map_anonymous_spans_page_table_boundary(void) {
     ASSERT((pte_first & VM_BIT_PRESENT) != 0u);
     ASSERT((pte_first & VM_BIT_RW) != 0u);
     ASSERT((pte_first & VM_BIT_USER) != 0u);
-    ASSERT((pte_first & VM_ALLOCATOR_MANAGED) != 0u);
+    ASSERT((pte_first & VM_BIT_ALLOCATOR_MANAGED) != 0u);
 
     ASSERT((pte_second & VM_BIT_PRESENT) != 0u);
     ASSERT((pte_second & VM_BIT_RW) != 0u);
     ASSERT((pte_second & VM_BIT_USER) != 0u);
-    ASSERT((pte_second & VM_ALLOCATOR_MANAGED) != 0u);
+    ASSERT((pte_second & VM_BIT_ALLOCATOR_MANAGED) != 0u);
 }
 
 static void test_mm_map_anonymous_respects_ro_kernel_and_rw_user_bits(void) {
@@ -445,12 +667,12 @@ static void test_mm_map_anonymous_respects_ro_kernel_and_rw_user_bits(void) {
     ASSERT((ro_pte & VM_BIT_PRESENT) != 0u);
     ASSERT((ro_pte & VM_BIT_RW) == 0u);
     ASSERT((ro_pte & VM_BIT_USER) == 0u);
-    ASSERT((ro_pte & VM_ALLOCATOR_MANAGED) != 0u);
+    ASSERT((ro_pte & VM_BIT_ALLOCATOR_MANAGED) != 0u);
 
     ASSERT((rw_pte & VM_BIT_PRESENT) != 0u);
     ASSERT((rw_pte & VM_BIT_RW) != 0u);
     ASSERT((rw_pte & VM_BIT_USER) != 0u);
-    ASSERT((rw_pte & VM_ALLOCATOR_MANAGED) != 0u);
+    ASSERT((rw_pte & VM_BIT_ALLOCATOR_MANAGED) != 0u);
 }
 
 static void test_mm_map_anonymous_clears_allocated_data_frame(void) {

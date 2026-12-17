@@ -160,6 +160,11 @@ install_headers:
 	cp -a include/uapi/*.h -t $(BUILD_DIR)/rootfs/usr/include/kernel
 
 
+.PHONY: symbol-files
+symbol-files:
+	nm -ln kernel.elf | awk '{print $3 " [" $2 "] " $4}' | sed 's/.home.dimitris.code.handcrafted-os.stable.kernel\///g' | sort > symbols-by-name.txt 
+	nm -ln kernel.elf | awk '{print $4 " [" $2 "] " $3}' | sed 's/.home.dimitris.code.handcrafted-os.stable.kernel\///g' | sort > symbols-by-file.txt 
+
 
 .PHONY: test
 test: tests/run_tests
