@@ -3,13 +3,13 @@
 // the address of a boot_info_t instance is passed to kernel
 
 
-typedef struct framebuffer_info {
+typedef struct boot_info_fb {
     uint64_t fb_addr;  // physical address
     uint32_t width;
     uint32_t height;
     uint32_t pitch;    // bytes per row
     uint32_t bpp;      // bits per pixel
-} framebuffer_info_t;
+} boot_info_fb_t;
 
 
 #define MEMORY_TYPE_AVAILABLE              1
@@ -31,7 +31,7 @@ typedef struct memory_info {
 } memory_info_t;
 
 typedef struct boot_info {
-    framebuffer_info_t fb;
+    boot_info_fb_t fb;
     memory_info_t mem;
 
     char cmdline[128];

@@ -822,7 +822,7 @@ void stage2_main(void) {
     printf("Kernel loaded at 0x%x, boot info at 0x%x\r\n", KERNEL_LOAD_ADDRESS, &boot_info);
 
     // we should already have decided the default graphics mode...
-    boot_in_text_mode = 1;
+    boot_in_text_mode = 0;
     discover_graphics_modes();
     discover_memory_map();
 

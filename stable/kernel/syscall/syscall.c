@@ -151,6 +151,10 @@ int sys_uptime(uint64_t *msecs) {
     *msecs = timer_get_uptime_msecs();
     return OK;
 }
+int sys_map_framebuffer(framebuffer_info_t *out_info, void **out_address) {
+    error_t err = proc_map_framebuffer(running_process(), out_info, out_address);
+    return err ? -1 : 0;
+}
 
 
 void isr_syscall(interrupt_frame_t *frame) {
@@ -295,6 +299,9 @@ void isr_syscall(interrupt_frame_t *frame) {
             break;
         case SYS_GET_CLOCK:   // arg1 = clocktime pointer
             sys_get_clocktime((clocktime_t *)arg1);
+            break;
+        case SYS_MAP_FRAMEBUFFER:
+            return_value = sys_map_framebuffer((framebuffer_info_t *)arg1, (void **)arg2);
             break;
         default:
             log_warn("Received syscall interrupt!");

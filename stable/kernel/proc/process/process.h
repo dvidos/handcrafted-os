@@ -8,6 +8,7 @@
 #include "../../arch/stack_frames.h"
 #include "../../memory/virtual/memory_mapper.h"
 #include "../../memory/mem_region.h"
+#include "../../include/uapi/framebuffer.h"
 
 /**
  * Virtual memory map of a process (if user process, not kernel task)
@@ -106,6 +107,8 @@ struct process {
         mem_region_t elf_sections[MAX_PROCESS_ELF_SECTIONS]; // can be .text, .data, .rodata, .bss, etc.
         mem_region_t user_stack;   // could have a guard page, for stack underflow
         mem_region_t user_heap;    // could have a guard page, for heap overflow
+
+        bool has_mapped_framebuffer; // between heap and stack, at 1GB (0x40000000)
     } memory;
 
     // should mirror where the process is: running_proc variable, ready_list, block_list, terminated_list.
@@ -142,6 +145,13 @@ typedef struct process_dependencies {
     memory_mapper_t *memory_mapper;
     physical_page_ops_t *phys_page;
     paging_control_t *paging;
+    struct {
+        uintptr_t address;
+        int width;
+        int height;
+        int pitch;
+        int bpp;
+    } framebuffer_info;
 } process_dependencies_t;
 
 void initialize_proc(process_dependencies_t pd);
@@ -242,5 +252,9 @@ const char *proc_get_status_name(enum process_state state);
 const char *proc_get_block_reason_name(enum block_reasons reason);
 void proc_log_formatter(log_write_stream_t *stream, va_list args);
 void proc_regions_log_formatter(log_write_stream_t *stream, va_list args);
+
+// proc_framebuffer.c
+error_t proc_map_framebuffer(process_t *proc, framebuffer_info_t *out_info, void **out_virt_addr);
+
 
 #endif

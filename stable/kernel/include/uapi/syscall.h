@@ -70,6 +70,9 @@
 #define SYS_GET_UPTIME       80   // returns msecs since boot
 #define SYS_GET_CLOCK        81   // arg1 = dtime pointer
 
+// framebuffer / graphics
+#define SYS_MAP_FRAMEBUFFER   91   // args: framebuffer_info_t *out_info, void **out_virt_addr
+
 
 
 

@@ -179,7 +179,15 @@ void kernel_main(boot_info_t* boot)
         .memory_mapper = ks.memory_mapper,
         .phys_page = ks.phys_page,
         .paging = ks.paging_control,
+        .framebuffer_info = {
+            .address = boot->fb.fb_addr,
+            .width = boot->fb.width,
+            .height = boot->fb.height,
+            .pitch = boot->fb.pitch,
+            .bpp = boot->fb.bpp
+        }
     });
+    
     init_multitasking();
     
     check_and_run_unit_tests();
