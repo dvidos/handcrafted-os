@@ -28,13 +28,13 @@ int main(int argc, char *argv[]) {
 
     // somehow we should get info of Framebuffer, maybe in an environment variable, then do something with it.
     // should be in the form "addr=x0123123 size=1234x456 bpp=32 pitch=4096"
-    char *framebuffer = getenv("FRAMEBUFFER");
-    syslog_info("framebuffer variable is \"%s\"", framebuffer);
-    if (framebuffer == NULL || strlen(framebuffer) == 0)
+    char *fb_var = getenv("FRAMEBUFFER");
+    syslog_info("framebuffer variable is \"%s\"", fb_var);
+    if (fb_var == NULL || strlen(fb_var) == 0)
         fatal("FRAMEBUFFER variable not set or empty");
     
     char *token;
-    char *rest = framebuffer;
+    char *rest = fb_var;
 
     while ((token = strtok_r(rest, " ", &rest))) {
         if (strncmp(token, "addr=0x", 7) == 0) {

@@ -13,8 +13,6 @@ void fatal(char *msg);
 
 
 #define MAX_ARGS 16
-#define MAX_ARG_LEN 256
-#define MAX_PATH_LEN 256
 
 
 typedef enum {
@@ -23,9 +21,16 @@ typedef enum {
     CMD_TYPE_REPEAT
 } cmd_type_t;
 
+typedef enum {
+    ENV_TYPE_TEXT = 1,
+    ENV_TYPE_GUI,
+    ENV_TYPE_ANY
+} env_type_t;
+
+
 typedef struct {
     cmd_type_t type;
-    char path[MAX_PATH_LEN];
+    env_type_t env;
     char *argv[MAX_ARGS + 1]; // +1 for NULL terminator
     int argc;
     pid_t pid; // Process ID if spawned
@@ -43,7 +48,24 @@ typedef struct {
     int count;
 } cmd_list_t;
 
-// Function to free resources associated with a cmd_entry_t object
+// ---------------------------------------------------------
+
+cmd_entry_t * cmd_create() {
+    cmd_entry_t *cmd = (cmd_entry_t *)malloc(sizeof(cmd_entry_t));
+    if (!cmd) {
+        syslog_critical("Failed to allocate cmd_entry_t");
+        return NULL;
+    }
+    memset(cmd, 0, sizeof(cmd_entry_t));
+    cmd->type = CMD_TYPE_WAIT; // default type
+    cmd->env = ENV_TYPE_ANY;   // default both
+    cmd->pid = 0;
+    cmd->active = false;
+    cmd->spawned_once = false;
+
+    return cmd;
+}
+
 void cmd_destroy(cmd_entry_t *cmd) {
     if (!cmd) return;
     for (int i = 0; i < cmd->argc; i++) {
@@ -89,196 +111,191 @@ void cmd_list_destroy(cmd_list_t *list) {
     list->count = 0;
 }
 
+void cmd_debug(const char *prefix, cmd_entry_t *cmd) {
+    int size = 1024;
+    char *line = malloc(size);
+    if (line == NULL) return;
 
-// Helper function to extract the next argument, handling quotes
-// Returns a pointer to the start of the argument (within the original buffer).
-// Returns NULL on parsing error (unmatched quote).
-// Updates line_ptr to point to the character AFTER the extracted argument (or '#' if a comment was hit).
-// Sets *is_comment to true if parsing stopped due to a comment character ('#').
-char *get_next_arg(char **line_ptr, bool *is_comment) {
-    char *start = *line_ptr;
-    *is_comment = false; // Initialize to false
+    strcpy(line, prefix);
 
-    // Skip leading whitespace
-    while (*start && (*start == ' ' || *start == '\t')) {
-        start++;
+    switch (cmd->env) {
+        case ENV_TYPE_GUI:  strcat(line, "GUI "); break;
+        case ENV_TYPE_TEXT: strcat(line, "TEXT"); break;
+        case ENV_TYPE_ANY:  strcat(line, "ANY "); break;
+        default:            strcat(line, "?   "); break;
+    }
+    strcat(line, "  ");
+
+    switch (cmd->type) {
+        case CMD_TYPE_ONCE:   strcat(line, "ONCE  "); break;
+        case CMD_TYPE_REPEAT: strcat(line, "REPEAT"); break;
+        case CMD_TYPE_WAIT:   strcat(line, "WAIT  "); break;
+        default:              strcat(line, "?     "); break;
+    }
+    strcat(line, "  ");
+
+    for (int i = 0; i < cmd->argc; i++) {
+        strcat(line, "[");
+        strcat(line, cmd->argv[i]);
+        strcat(line, "]  ");
     }
 
-    if (*start == '\0') {
-        *line_ptr = start;
-        return NULL; // No more arguments
-    }
-    if (*start == '#') {
-        *line_ptr = start;
-        *is_comment = true;
-        return NULL; // Comment encountered
-    }
-
-    char *arg_start = start;
-    char quote_char = 0;
-
-    if (*start == '\'' || *start == '"') {
-        quote_char = *start;
-        arg_start++; // Move past the opening quote
-        start++;
-        while (*start && *start != quote_char) {
-            start++;
-        }
-        if (!*start) {
-            // Unmatched quote
-            *line_ptr = NULL; // Indicate parsing error
-            return NULL;
-        }
-        // Found closing quote
-        *start = '\0'; // Null-terminate the argument
-        start++;       // Move past the closing quote
-    } else {
-        while (*start && *start != ' ' && *start != '\t' && *start != '\n' && *start != '#') {
-            start++;
-        }
-        // If not end of line/comment, null-terminate the argument
-        if (*start && *start != '#') {
-            *start = '\0';
-            start++;
-        }
-    }
-    *line_ptr = start; // Update the pointer for the next call
-
-    return arg_start;
+    syslog_debug("%s", line);
+    free(line);
 }
+
+void cmd_list_debug(cmd_list_t *list) {
+    syslog_debug("Commands list");
+    cmd_list_node_t *current = list->head;
+    while (current) {
+        cmd_debug("- ", current->command);
+        current = current->next;
+    }
+}
+
+// -----------------------------------------------------------------------
+
+static bool parse_is_finished(char *ptr) {
+    return (ptr == NULL) || (*ptr == '\0');
+}
+
+static void parse_skip_to_end(char **ptr) {
+    char *start = *ptr;
+    while (*start != '\0')
+        start++;
+    *ptr = start;
+}
+
+static void parse_skip_whitespace(char **ptr) {
+    char *start = *ptr;
+    while (*start == ' ' || *start == '\t')
+        start++;
+    *ptr = start;
+}
+
+static bool parse_is_comment(char **ptr) {
+    return **ptr == '#';
+}
+
+static bool parse_get_keyword(char **curr_ptr, char *out, size_t out_size) {
+    if (curr_ptr == NULL || *curr_ptr == NULL || out == NULL || out_size == 0)
+        return false;
+
+    char *p = *curr_ptr;
+
+    while (*p == ' ' || *p == '\t')
+        p++;
+
+    if (*p == '\0' || *p == '#' || *p == '\n') {
+        out[0] = '\0';
+        *curr_ptr = p;
+        return false; // end of line or comment
+    }
+
+    size_t out_len = 0;
+    if (*p == '\'' || *p == '"') {
+        char quote = *p++;
+        while (*p != '\0' && *p != quote) {
+            if (out_len + 1 < out_size)
+                out[out_len++] = *p;
+            p++;
+        }
+        if (*p != quote) {
+            out[0] = '\0';
+            *curr_ptr = NULL;
+            return false; // unbalanced quote
+        }
+        p++; // consume closing quote
+
+    } else {
+        
+        // anything but whitespace, end, comment
+        while (*p != '\0' && *p != ' ' && *p != '\t' && *p != '\n' && *p != '#') {
+            if (out_len + 1 < out_size)
+                out[out_len++] = *p;
+            p++;
+        }
+    }
+
+    out[out_len] = '\0';
+    *curr_ptr = p;
+    return true;
+}
+
+static bool parse_accept_keyword(const char *keyword, char **curr_ptr) {
+    char buffer[64];
+    char *tmp = *curr_ptr;
+
+    if (!parse_get_keyword(&tmp, buffer, sizeof(buffer)))
+        return false;
+
+    if (strcmp(buffer, keyword) != 0)
+        return false;
+    
+    *curr_ptr = tmp;
+    return true;
+}
+
+
 
 
 // Parses a single command line string into a cmd_entry_t structure
 // Returns a dynamically allocated cmd_entry_t* or NULL on error/empty line
-cmd_entry_t *parse_command_line(char *line) {
-    cmd_entry_t *cmd = (cmd_entry_t *)malloc(sizeof(cmd_entry_t));
-    if (!cmd) {
-        syslog_critical("Failed to allocate cmd_entry_t");
-        return NULL;
-    }
-    memset(cmd, 0, sizeof(cmd_entry_t));
-    cmd->type = CMD_TYPE_WAIT; // Default type
-    cmd->pid = 0;
-    cmd->active = false;
-    cmd->spawned_once = false;
+cmd_entry_t *parse_initrc_line(int line_no, char *line) {
 
-    // Make a copy of the line to tokenize
-    char *line_copy = strdup(line);
-    if (!line_copy) {
-        syslog_critical("Failed to duplicate line for parsing");
-        free(cmd);
-        return NULL;
-    }
-    char *current_pos = line_copy;
-    char *token;
-    bool is_comment = false;
+    cmd_entry_t *cmd = cmd_create();
+    char buffer[64];
 
-    // First, try to get the command type (wait, once, repeat) or the path
-    token = get_next_arg(&current_pos, &is_comment);
-    if (current_pos == NULL) { // Error during parsing (unmatched quote)
-        syslog_error("Parsing error (unmatched quote) in line: %s", line);
-        free(line_copy);
-        cmd_destroy(cmd);
-        return NULL;
-    }
-    if (token == NULL || is_comment) { // Empty line or comment
-        free(line_copy);
-        cmd_destroy(cmd);
-        return NULL;
-    }
+    char *ptr = line;
+    // syslog_debug("line[%d]: [%s]", line_no, line);
 
-    // Check if the first token is a command type
-    if (strcmp(token, "wait") == 0) {
-        cmd->type = CMD_TYPE_WAIT;
-        // Get the next token which should be the path
-        token = get_next_arg(&current_pos, &is_comment);
-        if (current_pos == NULL) { // Error during parsing (unmatched quote)
-            syslog_error("Parsing error (unmatched quote) in line: %s", line);
-            free(line_copy);
-            cmd_destroy(cmd);
-            return NULL;
-        }
-        if (token == NULL || is_comment || *token == '\0') { // No path after type or comment after type
-            syslog_error("No command path specified after 'wait' in line: %s", line);
-            free(line_copy);
-            cmd_destroy(cmd);
-            return NULL;
-        }
-    } else if (strcmp(token, "once") == 0) {
-        cmd->type = CMD_TYPE_ONCE;
-        token = get_next_arg(&current_pos, &is_comment);
-        if (current_pos == NULL) { // Error during parsing (unmatched quote)
-            syslog_error("Parsing error (unmatched quote) in line: %s", line);
-            free(line_copy);
-            cmd_destroy(cmd);
-            return NULL;
-        }
-        if (token == NULL || is_comment || *token == '\0') { // No path after type or comment after type
-            syslog_error("No command path specified after 'once' in line: %s", line);
-            free(line_copy);
-            cmd_destroy(cmd);
-            return NULL;
-        }
-    } else if (strcmp(token, "repeat") == 0) {
-        cmd->type = CMD_TYPE_REPEAT;
-        token = get_next_arg(&current_pos, &is_comment);
-        if (current_pos == NULL) { // Error during parsing (unmatched quote)
-            syslog_error("Parsing error (unmatched quote) in line: %s", line);
-            free(line_copy);
-            cmd_destroy(cmd);
-            return NULL;
-        }
-        if (token == NULL || is_comment || *token == '\0') { // No path after type or comment after type
-            syslog_error("No command path specified after 'repeat' in line: %s", line);
-            free(line_copy);
-            cmd_destroy(cmd);
-            return NULL;
-        }
-    }
-    // At this point, 'token' should be the command path.
-
-    strncpy(cmd->path, token, MAX_PATH_LEN - 1);
-    cmd->path[MAX_PATH_LEN - 1] = '\0';
-
-    // Add path to argv[0]
-    cmd->argv[cmd->argc] = strdup(cmd->path);
-    if (!cmd->argv[cmd->argc]) {
-        syslog_critical("Failed to strdup path for argv");
-        free(line_copy);
-        cmd_destroy(cmd);
-        return NULL;
-    }
-    cmd->argc++;
-
-    // Parse remaining arguments
-    while (true) {
-        token = get_next_arg(&current_pos, &is_comment);
-        if (current_pos == NULL) { // Error during parsing (unmatched quote)
-            syslog_error("Parsing error (unmatched quote) in line: %s", line);
-            free(line_copy);
-            cmd_destroy(cmd);
-            return NULL;
-        }
-        if (token == NULL || is_comment) { // No more arguments or comment encountered
-            break;
+    parse_skip_whitespace(&ptr);
+    while (!parse_is_finished(ptr)) {
+        
+        parse_skip_whitespace(&ptr);
+        if (parse_is_comment(&ptr)) {
+            break;  // no reason to continue parsing the line
         }
 
+        // check for prefixes
+        if (parse_accept_keyword("gui", &ptr)) {
+            cmd->env = ENV_TYPE_GUI;
+            continue;
+        }
+        if (parse_accept_keyword("text", &ptr)) {
+            cmd->env = ENV_TYPE_TEXT;
+            continue;
+        }
+        if (parse_accept_keyword("repeat", &ptr)) {
+            cmd->type = CMD_TYPE_REPEAT;
+            continue;
+        }
+        if (parse_accept_keyword("once", &ptr)) {
+            cmd->type = CMD_TYPE_ONCE;
+            continue;
+        }
+        if (parse_accept_keyword("wait", &ptr)) {
+            cmd->type = CMD_TYPE_WAIT;
+            continue;
+        }
+
+        // no more prefixes, this is command or arguments
         if (cmd->argc >= MAX_ARGS) {
-            syslog_info("Too many arguments for command %s, truncating.", cmd->path);
+            syslog_warn("Too many arguments in line %d, ignoring args %d plus", line_no, cmd->argc);
             break;
         }
-        cmd->argv[cmd->argc] = strdup(token);
-        if (!cmd->argv[cmd->argc]) {
-            syslog_critical("Failed to strdup argument");
-            free(line_copy);
-            cmd_destroy(cmd);
-            return NULL;
+        if (parse_get_keyword(&ptr, buffer, sizeof(buffer))) {
+            cmd->argv[cmd->argc] = strdup(buffer);
+            cmd->argc++;
+            continue;
         }
-        cmd->argc++;
     }
-    cmd->argv[cmd->argc] = NULL; // NULL-terminate argv
-
-    free(line_copy); // Free the duplicated line
+    
+    // no arguments found means no valid command
+    if (cmd->argc == 0) {
+        cmd_destroy(cmd);
+        return NULL;
+    }
     return cmd;
 }
 
@@ -323,13 +340,15 @@ cmd_list_t *load_and_parse_initrc_commands() {
     char *start = text;
     char *saveptr_line;
     char *line = strtok_r(start, "\n", &saveptr_line);
+    int line_no = 1;
 
     while (line != NULL) {
-        cmd_entry_t *cmd = parse_command_line(line);
+        cmd_entry_t *cmd = parse_initrc_line(line_no, line);
         if (cmd != NULL) {
             cmd_list_add(commands, cmd);
         }
         line = strtok_r(NULL, "\n", &saveptr_line);
+        line_no++;
     }
 
     free(text); // Free the buffer loaded from initrc file
@@ -339,11 +358,11 @@ cmd_list_t *load_and_parse_initrc_commands() {
 
 // Function to spawn a command from a cmd_entry_t
 pid_t spawn_command(cmd_entry_t *cmd, char *envp[]) {
-    pid_t pid = spawn(cmd->path, cmd->argv, envp);
+    pid_t pid = spawn(cmd->argv[0], cmd->argv, envp);
     if (pid < 0) {
-        syslog_error("Failed to spawn %s", cmd->path);
+        syslog_error("Failed to spawn %s", cmd->argv[0]);
     } else {
-        syslog_info("Spawned %s with pid %d", cmd->path, pid);
+        syslog_info("Spawned %s with pid %d", cmd->argv[0], pid);
         cmd->pid = pid;
         cmd->active = true;
         cmd->spawned_once = true; // Mark as spawned for 'once' commands
@@ -399,7 +418,7 @@ int main(int argc, char *argv[], char *envp[]) {
                     node->command->active = false; // Mark as inactive
 
                     if (node->command->type == CMD_TYPE_REPEAT) {
-                        syslog_info("Respawning repeated command %s", node->command->path);
+                        syslog_info("Respawning repeated command %s", node->command->argv[0]);
                         spawn_command(node->command, envp); // Respawn
                     }
                     break;

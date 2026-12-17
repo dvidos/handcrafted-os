@@ -1,8 +1,18 @@
 # roadmap
 
-## Immediate next steps:
-* make PMM support retain/release page, for shared memory
-* make VMM support shared memory
+## Immediate next steps
+
+* Start GUI work.
+  * Make /bin/init smart to understand text mode vs graphics mode.
+  * Use shared memory (shm_create/open/close)
+* Improve trap handlers (page error, GPF, interrupt trap etc)
+* See if int3 in user process can trigger VSCode breakpoint in the trap handler.
+* Use /bin/init as opportunity:
+  * Create a parsing.c for parsing text (lines, tokens, line comments etc)
+  * Create a list.c for dynamic ArrayLists
+  * Maybe add arguments options to /bin/init, so we can tell it to stop or restart something?
+
+
 
 
 ## Later
@@ -94,6 +104,8 @@ Target set of commands:
   * ~~implement attributes, owners, groups~~
 
 * ~~Move from nursery to root, move root to graveyard~~
+* ~~make PMM support retain/release page, for shared memory~~
+* ~~make VMM support shared memory~~
 
 
 # Abstractions to target at some point

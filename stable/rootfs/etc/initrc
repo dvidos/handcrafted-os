@@ -1,15 +1,21 @@
 # commands executed by init, at system boot
 # each line is a command, optionally prefixed by:
+# execution:
 # - wait: runs the command, waits for exit
 # - once: runs the command, fire and forget (services)
 # - repeat: runs the command and, if/when it exists, runs it again
-
+# environment
+# - gui: runs only if framebuffer variable is non-empty
+# - text: runs only if text mode
 
 # /bin/gui
 # /bin/window_manager
 # /bin/shell
 # ... etc
 
-wait    /bin/echo Testing testing, one, two, three
-# repeat  /bin/gui
-repeat  /bin/sash -a -p "sash $ "
+text    wait    /bin/echo Running shell
+text    repeat  /bin/sash -a -p "sash $ "
+
+gui     wait    /bin/echo Starting graphics environment
+gui     repeat  /bin/gui
+
