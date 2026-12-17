@@ -355,6 +355,15 @@ cmd_list_t *load_and_parse_initrc_commands() {
     return commands;
 }
 
+bool cmd_can_run(cmd_entry_t *cmd, bool is_gui) {
+    if (cmd->env == ENV_TYPE_GUI && !is_gui)
+        return false;
+    if (cmd->env == ENV_TYPE_TEXT && is_gui)
+        return false;
+    
+    return true;
+}
+
 
 // Function to spawn a command from a cmd_entry_t
 pid_t spawn_command(cmd_entry_t *cmd, char *envp[]) {
@@ -389,10 +398,14 @@ int main(int argc, char *argv[], char *envp[]) {
         cmd_list_init(init_commands);
     }
     
+    char *fb_var = getenv("FRAMEBUFFER");
+    bool is_gui = fb_var != NULL && strlen(fb_var) > 0;
+
     // Initial spawning of commands
     cmd_list_node_t *current = init_commands->head;
     while (current != NULL) {
-        spawn_command(current->command, envp);
+        if (cmd_can_run(current->command, is_gui))
+            spawn_command(current->command, envp);
         current = current->next;
     }
 
@@ -417,7 +430,7 @@ int main(int argc, char *argv[], char *envp[]) {
                 if (node->command->pid == exited_pid) {
                     node->command->active = false; // Mark as inactive
 
-                    if (node->command->type == CMD_TYPE_REPEAT) {
+                    if (node->command->type == CMD_TYPE_REPEAT && cmd_can_run(node->command, is_gui)) {
                         syslog_info("Respawning repeated command %s", node->command->argv[0]);
                         spawn_command(node->command, envp); // Respawn
                     }
