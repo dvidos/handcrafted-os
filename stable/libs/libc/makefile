@@ -1,4 +1,4 @@
-include ../config.inc.mk
+include ../../config.inc.mk
 ifeq ($(strip $(BUILD_DIR)),)
     $(error BUILD_DIR is empty. Check your config.inc.mk)
 endif

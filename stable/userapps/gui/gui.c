@@ -47,8 +47,6 @@ void initialize_framebuffer_values(struct fb *fb) {
         syslog_error("Failed acquiring work buffer for framebuffer");
         exit(1);
     }
-
-    return 0;
 }
 
 void present_buffer_on_screen(struct fb *fb) {

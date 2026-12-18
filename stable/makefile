@@ -6,7 +6,7 @@ EMU := qemu-system-i386
 include config.inc.mk
 
 
-.PHONY: tools stage1 stage2 kernel libc userapps rootfs
+.PHONY: tools stage1 stage2 kernel libs userapps rootfs
 
 
 default: image
@@ -34,10 +34,10 @@ kernel:
 	make -C kernel install
 	make -C kernel install_headers
 
-libc:
-	make -C libc
-	make -C libc install
-	make -C libc install_headers
+libs:
+	make -C libs
+	make -C libs install
+	make -C libs install_headers
 
 userapps:
 	make -C userapps
@@ -49,7 +49,7 @@ tools:
 rootfs:
 	tools/make-root-fs.sh
 
-image: rootfs stage1 stage2 kernel libc userapps tools
+image: rootfs stage1 stage2 kernel libs userapps tools
 	tools/make-os-img.sh
 
 run: run-sata
@@ -88,7 +88,7 @@ run-with-cpu-diags: image
 
 clean: config.inc.mk
 	make -C tools    clean
-	make -C libc     clean
+	make -C libs     clean
 	make -C userapps clean
 	make -C stage1   clean
 	make -C stage2   clean
