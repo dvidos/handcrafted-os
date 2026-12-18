@@ -1,7 +1,7 @@
 include ../user-config.mk
 
-OUT=gui
-FILES=gui.c
+OUT=gdemo
+FILES=gdemo.c
 LDFLAGS += -lgfx -lgui
 
 $(OUT): $(FILES) $(LIBC)

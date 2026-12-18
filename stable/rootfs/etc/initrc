@@ -8,7 +8,8 @@
 # - gui: runs only if framebuffer variable is non-empty
 # - text: runs only if text mode
 
-# /bin/gui
+# /bin/gserver
+# /bin/gdemo
 # /bin/window_manager
 # /bin/shell
 # ... etc
@@ -17,5 +18,5 @@ text    wait    /bin/echo Running shell
 text    repeat  /bin/sash -a -p "sash $ "
 
 gui     wait    /bin/echo Starting graphics environment
-gui     repeat  /bin/gui
+gui     repeat  /bin/gserver
 

@@ -62,7 +62,7 @@ void present_buffer_on_screen(struct fb *fb) {
 
 
 int main(int argc, char *argv[]) {
-    syslog_info("gui running...");
+    syslog_info("gserver running...");
 
     int gfv = gfx_version();
     int guv = gui_version();

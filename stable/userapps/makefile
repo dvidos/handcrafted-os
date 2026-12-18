@@ -5,7 +5,8 @@ SUBDIRS := \
 	init \
 	sash \
 	coreutils \
-	gui  \
+	gserver  \
+	gdemo \
 	usertests
 
 
