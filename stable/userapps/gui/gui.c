@@ -8,6 +8,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/wait.h>
+#include <gfx/gfx.h>
+#include <gui/gui.h>
 
 // ----------------------------------------------------------------
 
@@ -61,6 +63,11 @@ void present_buffer_on_screen(struct fb *fb) {
 
 int main(int argc, char *argv[]) {
     syslog_info("gui running...");
+
+    int gfv = gfx_version();
+    int guv = gui_version();
+    syslog_info("gfx version: %d, gui version: %d", gfv, guv);
+
     struct fb fb;
     initialize_framebuffer_values(&fb);
 

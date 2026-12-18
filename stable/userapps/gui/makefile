@@ -2,9 +2,10 @@ include ../user-config.mk
 
 OUT=gui
 FILES=gui.c
+LDFLAGS += -lgfx -lgui
 
 $(OUT): $(FILES) $(LIBC)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
+	$(CC) $(CFLAGS) -o $@ $(FILES) $(LDFLAGS)
 
 clean:
 	rm -f $(OUT)

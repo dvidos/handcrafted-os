@@ -22,7 +22,7 @@ install:
 	done
 
 .PHONY: install_headers
-install:
+install_headers:
 	for d in $(SUBDIRS); do \
 		make -C $$d install_headers; \
 	done
