@@ -34,10 +34,24 @@ kernel:
 	make -C kernel install
 	make -C kernel install_headers
 
-libs:
-	make -C libs
-	make -C libs install
-	make -C libs install_headers
+
+# as each lib builds on top of others (e.g. libs) 
+# we need to build and move them to rootfs/usr/include in sequence
+
+libc:
+	make -C libs/libc
+	make -C libs/libc install
+	make -C libs/libc install_headers
+
+libgfx:
+	make -C libs/libgfx
+	make -C libs/libgfx install
+	make -C libs/libgfx install_headers
+
+libgui:
+	make -C libs/libgui
+	make -C libs/libgui install
+	make -C libs/libgui install_headers
 
 userapps:
 	make -C userapps
@@ -49,7 +63,7 @@ tools:
 rootfs:
 	tools/make-root-fs.sh
 
-image: rootfs stage1 stage2 kernel libs userapps tools
+image: rootfs stage1 stage2 kernel libc libgfx libgui userapps tools
 	tools/make-os-img.sh
 
 run: run-sata
