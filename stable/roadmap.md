@@ -1,10 +1,20 @@
 # roadmap
 
+
+
 ## Immediate next steps
 
 * Start GUI work.
   * Make /bin/init smart to understand text mode vs graphics mode.
   * Use shared memory (shm_create/open/close)
+  * Service Registry to discover the graphics server pid
+    * proc_svc() functions.
+  * IPC for the control plane
+    * functions already exist, expose ipc_xxx() from libc
+  * Shared memory for the data plane
+    * proc_shm() functions
+  * Protocol to bring things together
+    * 
 * Improve trap handlers (page error, GPF, interrupt trap etc)
 * See if int3 in user process can trigger VSCode breakpoint in the trap handler.
 * Use /bin/init as opportunity:

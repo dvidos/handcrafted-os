@@ -72,7 +72,8 @@ KERNEL_C_FILES = \
 	$(wildcard filesys/vfs_objects/*.c) \
 	\
 	$(wildcard syscall/*.c) \
-	$(wildcard tasks/*.c)
+	$(wildcard tasks/*.c) \
+	$(wildcard services/*.c) \
 
 KERNEL_NASM_FILES1 = \
 	$(wildcard arch/*.asm) \

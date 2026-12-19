@@ -1,10 +1,10 @@
 #ifndef _PROCESS_H
 #define _PROCESS_H
 
-#include "../include/ctypes.h"
-#include "../utils/mutex.h"
-#include "../filesys/vfs_api.h"
-#include "../filesys/fs_driver.h"
+#include "../../include/ctypes.h"
+#include "../../utils/mutex.h"
+#include "../../filesys/vfs_api.h"
+#include "../../filesys/fs_driver.h"
 #include "../../arch/stack_frames.h"
 #include "../../memory/virtual/memory_mapper.h"
 #include "../../memory/mem_region.h"
