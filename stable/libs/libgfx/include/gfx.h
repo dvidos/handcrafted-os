@@ -1,3 +1,10 @@
 #pragma once
 
-int gfx_version();
+#include "version.h"
+
+#include "color.h"
+#include "geometry.h"
+
+#include "gbuffer.h"
+
+
