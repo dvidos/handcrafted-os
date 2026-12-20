@@ -109,6 +109,7 @@ struct process {
         mem_region_t user_heap;    // could have a guard page, for heap overflow
 
         bool has_mapped_framebuffer; // between heap and stack, at 1GB (0x40000000)
+        // TODO: we actually need expandable dyntable of regions
     } memory;
 
     // should mirror where the process is: running_proc variable, ready_list, block_list, terminated_list.

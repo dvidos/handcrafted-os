@@ -147,6 +147,23 @@ void *__kmalloc(size_t size, char *explanation, char *file, uint16_t line) {
     return ptr;
 }
 
+void *__krealloc(void *old_ptr, size_t new_size, char *expl, char *file, uint16_t line) {
+    // find size of old, don't shrink
+    memory_block_t *old_block = (memory_block_t *)(old_ptr - sizeof(memory_block_t));
+    if (new_size <= old_block->size)
+        return old_ptr;
+
+    // so we expand
+    void *new_ptr = __kmalloc(new_size, expl, file, line);
+    if (new_ptr == NULL)
+        return new_ptr;
+    memcpy(new_ptr, old_ptr, old_block->size);
+    kfree(old_ptr);
+
+    return new_ptr;
+}
+
+
 char *__kstrdup(const char *str, char *file, uint16_t line) {
     if (str == NULL)
         return NULL;
