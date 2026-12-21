@@ -546,6 +546,9 @@ static void check_and_run_unit_tests() {
     extern void memory_mapper_unit_tests(); 
     memory_mapper_unit_tests();
 
+    extern void shared_memory_unit_tests();
+    shared_memory_unit_tests();
+
     extern void dyntable_unit_tests();
     dyntable_unit_tests();
 

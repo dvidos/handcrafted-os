@@ -75,6 +75,7 @@ const char *strerror(error_t err) {
         CASE(ERR_OUT_OF_RANGE);
         CASE(ERR_ILLEGAL_SEEK);
         CASE(ERR_RECIPIENT_NOT_READY);
+        CASE(ERR_TERMINATED);
     }
 
     sprintfn(unknown_str_buffer, sizeof(unknown_str_buffer), "(unknown error_t: %u)", err);

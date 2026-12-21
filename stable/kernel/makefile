@@ -53,6 +53,7 @@ KERNEL_C_FILES = \
 	$(wildcard memory/*.c) \
 	$(wildcard memory/physical/*.c) \
 	$(wildcard memory/virtual/*.c) \
+	$(wildcard memory/shared/*.c) \
 	$(wildcard memory/kheap/*.c) \
 	$(wildcard drivers/*.c) \
 	\

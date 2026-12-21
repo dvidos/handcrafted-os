@@ -61,6 +61,7 @@ typedef enum error_t {
     ERR_OUT_OF_RANGE         = -49,
     ERR_ILLEGAL_SEEK         = -50,
     ERR_RECIPIENT_NOT_READY  = -51,
+    ERR_TERMINATED           = -52,
     
     // ATA controller
     ERR_IDE_DEVICE_FAULT             = -101,
