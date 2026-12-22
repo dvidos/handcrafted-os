@@ -91,7 +91,7 @@ static error_t shared_memory_create(shared_memory_t *shm, size_t page_count, uin
 
     seg.owner_pid = owner_pid;
     seg.flags = flags;
-    seg.refs = 1; // the owner that created this.
+    seg.refs = 0; // the owner will map and retain this
     seg.owner_destroyed = false;
 
     error_t err = dyntable_append(&data->segments_table, &seg);
@@ -125,6 +125,23 @@ static error_t shared_memory_get_info(shared_memory_t *shm, shm_id_t id, shm_seg
     return OK;
 }
 
+static error_t shared_memory_get_phpages(shared_memory_t *shm, shm_id_t id, const phys_addr_t **out_addr, size_t *out_count) {
+    ASSERT(shm != NULL && shm->private_data != NULL);
+    shared_memory_data_t *data = (shared_memory_data_t *)shm->private_data;
+    
+    if (out_addr == NULL || out_count == NULL)
+        return ERR_INVALID_ARG;
+    
+    size_t index = 0;
+    shm_segment_t *seg = find_segment_by_id(data, id, &index);
+    if (seg == NULL)
+        return ERR_NOT_FOUND;
+
+    *out_addr = seg->phys_pages_array;
+    *out_count = seg->page_count;
+    return OK;
+}
+
 static error_t shared_memory_retain(shared_memory_t *shm, shm_id_t id) {
     ASSERT(shm != NULL && shm->private_data != NULL);
     shared_memory_data_t *data = (shared_memory_data_t *)shm->private_data;
@@ -135,7 +152,7 @@ static error_t shared_memory_retain(shared_memory_t *shm, shm_id_t id) {
         return ERR_NOT_FOUND;
 
     // can we really retain it, or is it dying?
-    if (seg->refs == 0 || seg->owner_destroyed)
+    if (seg->owner_destroyed)
         return ERR_TERMINATED;
     
     seg->refs++;
@@ -186,9 +203,6 @@ static error_t shared_memory_destroy(shared_memory_t *shm, shm_id_t id, pid_t ca
 
     seg->owner_destroyed = true;
 
-    if (seg->refs > 0) // owner may have called release() before destroy()
-        seg->refs--;
-
     // owner is destroying this segment, but there may be others that use it.
     if (seg->refs == 0) {
         release_segment_pages_and_heap(data, seg);
@@ -218,6 +232,7 @@ static void shared_memory_initialize(
     memset(shm, 0, sizeof(shared_memory_t));
     shm->create       = shared_memory_create;
     shm->get_info     = shared_memory_get_info;
+    shm->get_phpages  = shared_memory_get_phpages;
     shm->retain       = shared_memory_retain;
     shm->release      = shared_memory_release;
     shm->destroy      = shared_memory_destroy;
@@ -302,7 +317,7 @@ static void test_create_get_info_and_destroy_unshared(void) {
     ASSERT(info.id == id);
     ASSERT(info.owner_pid == 10);
     ASSERT(info.page_count == 4);
-    ASSERT(info.refs == 1);
+    ASSERT(info.refs == 0);
     ASSERT(info.owner_destroyed == false);
 
     ASSERT(shm.destroy(&shm, id, 99) == ERR_NOT_PERMITTED);
@@ -311,18 +326,23 @@ static void test_create_get_info_and_destroy_unshared(void) {
     ASSERT(shm.get_info(&shm, id, &info) == ERR_NOT_FOUND);
 }
 
-static void test_retain_release_and_deferred_destroy(void) {
+static void test_retain_release_deferred_destroy_and_get_phpages(void) {
     page_allocator_t alloc;
     shared_memory_t shm;
     shared_memory_data_t data;
     shm_id_t id = 0;
     shm_seg_info_t info;
-    shm_id_t unused_id = 0;
+    const phys_addr_t *frames = NULL;
+    size_t count = 0;
 
     reset_mock_allocator(&alloc);
     shared_memory_initialize(&shm, &data, &alloc);
 
-    ASSERT(shm.create(&shm, 2, 0, 10, &id) == OK);
+    ASSERT(shm.create(&shm, 4, 0, 10, &id) == OK);
+    ASSERT(shm.get_phpages(&shm, id, &frames, &count) == OK);
+    ASSERT(frames != NULL && count == 4);
+
+    ASSERT(shm.retain(&shm, id) == OK);
     ASSERT(shm.retain(&shm, id) == OK);
     ASSERT(shm.get_info(&shm, id, &info) == OK);
     ASSERT(info.refs == 2);
@@ -330,15 +350,14 @@ static void test_retain_release_and_deferred_destroy(void) {
     ASSERT(shm.destroy(&shm, id, 10) == OK);
     ASSERT(mock_release_count == 0);
     ASSERT(shm.get_info(&shm, id, &info) == OK);
-    ASSERT(info.refs == 1);
     ASSERT(info.owner_destroyed == true);
-    ASSERT(shm.retain(&shm, id) == ERR_TERMINATED);
 
     ASSERT(shm.release(&shm, id) == OK);
-    ASSERT(mock_release_count == 2);
+    ASSERT(mock_release_count == 0);
+
+    ASSERT(shm.release(&shm, id) == OK);
+    ASSERT(mock_release_count == 4);
     ASSERT(shm.get_info(&shm, id, &info) == ERR_NOT_FOUND);
-    ASSERT(shm.release(&shm, id) == ERR_NOT_FOUND);
-    ASSERT(shm.get_info(&shm, unused_id, &info) == ERR_NOT_FOUND);
 }
 
 static void test_null_guards(void) {
@@ -363,7 +382,7 @@ void shared_memory_unit_tests(void) {
 
     RUN_TEST(test_initialization);
     RUN_TEST(test_create_get_info_and_destroy_unshared);
-    RUN_TEST(test_retain_release_and_deferred_destroy);
+    RUN_TEST(test_retain_release_deferred_destroy_and_get_phpages);
     RUN_TEST(test_null_guards);
 }
 

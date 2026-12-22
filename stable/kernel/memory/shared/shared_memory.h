@@ -27,6 +27,9 @@ struct shared_memory {
     // retrieves info on a segment
     error_t (*get_info)(shared_memory_t *shm, shm_id_t id, shm_seg_info_t *out_info);
 
+    // provides a *borrowed* pointer & size to the array of the physical address of the pages
+    error_t (*get_phpages)(shared_memory_t *shm, shm_id_t id, const phys_addr_t **out_addr, size_t *out_count);
+
     // increments ref counts, for granting to a process
     error_t (*retain)(shared_memory_t *shm, shm_id_t id);
 

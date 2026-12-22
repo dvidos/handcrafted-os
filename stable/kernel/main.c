@@ -66,6 +66,7 @@ static void print_stage2_boot_info(boot_info_t *info);
 static void populate_kernel_memory_map(boot_info_t *info, int kernel_reserved_megabytes, kernel_memory_map_t *map);
 static void initialize_physical_memory_allocator(boot_info_t *info, kernel_memory_map_t *map, page_allocator_t **allocator_ptr);
 static void initialize_virtual_memory_mapper(kernel_memory_map_t *map, page_allocator_t *allocator, physical_page_ops_t **phys_pg_ptr, paging_control_t **paging_ptr, memory_mapper_t **mapper_ptr);
+static void initialize_shared_memory(page_allocator_t *allocator, shared_memory_t **shared_memory_ptr);
 static void bootstrap_kernel_pd_and_start_paging(kernel_memory_map_t *map, paging_control_t *pc);
 static mount_table_t *initialize_storage_and_file_systems(page_dir_t kernel_pd, page_allocator_t *pa, memory_mapper_t *mm);
 static void launch_initial_process(mount_table_t *mt, boot_info_t *boot);
@@ -84,6 +85,7 @@ static struct kernel_systems {
     paging_control_t *paging_control;
     physical_page_ops_t *phys_page;
     memory_mapper_t *memory_mapper;
+    shared_memory_t *shared_memory;
     
     // kernel heap
     // process manager
@@ -158,6 +160,9 @@ void kernel_main(boot_info_t* boot)
     log_info("Initializing Virtual Memory Mapping...");
     initialize_virtual_memory_mapper(&ks.kernel_mmap, ks.page_allocator, &ks.phys_page, &ks.paging_control, &ks.memory_mapper);
 
+    log_info("Initializing Shared Memory Registry...");
+    initialize_shared_memory(ks.page_allocator, &ks.shared_memory);
+
     log_info("Creating kernel PD and enabling memory paging...");
     bootstrap_kernel_pd_and_start_paging(&ks.kernel_mmap, ks.paging_control);
 
@@ -172,13 +177,14 @@ void kernel_main(boot_info_t* boot)
     log_info("Initializing file system...");
     ks.mount_table = initialize_storage_and_file_systems(ks.kernel_mmap.kernel_page_dir, ks.page_allocator, ks.memory_mapper);
     
-    log_info("Initializing multi-tasking...");
+    log_info("Initializing process management...");
     initialize_proc((process_dependencies_t){
         .kernel_pd = ks.kernel_mmap.kernel_page_dir,
         .allocator = ks.page_allocator,
         .memory_mapper = ks.memory_mapper,
         .phys_page = ks.phys_page,
         .paging = ks.paging_control,
+        .shared_mem = ks.shared_memory,
         .framebuffer_info = {
             .address = boot->fb.fb_addr,
             .width = boot->fb.width,
@@ -188,6 +194,7 @@ void kernel_main(boot_info_t* boot)
         }
     });
     
+    log_info("Initializing multi-tasking...");
     init_multitasking();
     
     check_and_run_unit_tests();
@@ -376,6 +383,10 @@ static void initialize_virtual_memory_mapper(kernel_memory_map_t *map, page_allo
     *phys_pg_ptr = pp;
     *paging_ptr = pc;
     *mapper_ptr = mm;
+}
+
+static void initialize_shared_memory(page_allocator_t *allocator, shared_memory_t **shared_memory_ptr) {
+    *shared_memory_ptr = create_shared_memory(allocator);
 }
 
 static void bootstrap_kernel_pd_and_start_paging(kernel_memory_map_t *map, paging_control_t *pc) {

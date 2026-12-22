@@ -268,6 +268,9 @@ static error_t allocate_and_load_elf_segment_from_file(process_t *proc, open_fil
     elf_page_load_plan_t *plans = NULL;
     int num_pages;
 
+    if (seg->address_in_mem < VIRT_ADDR_SPACE_ELF_BASE || seg->address_in_mem + seg->size_in_mem >= VIRT_ADDR_SPACE_ELF_BASE + VIRT_ADDR_SPACE_ELF_SIZE)
+        log_error("ELF segment to be loaded at 0x%08x..0x%08x, which is outside the reserved virtual memory space for elves at 0x%08x..0x%08x ");
+
     log_debug("loading elf segment from file (0x%x/%u) into memory (0x%x/%u), flags=R%c%c",
         seg->offset_in_file, seg->size_in_file, seg->address_in_mem, seg->size_in_mem, seg->writable ? 'W' : '-', seg->executable ? 'X' : '-');
 
@@ -525,13 +528,8 @@ static error_t destroy_user_stack(process_t *proc) {
 static error_t create_user_heap(process_t *proc) {
     log_trace("create_user_heap(proc=%p)", proc);
 
-    // ensure above all elf sections
-    virt_addr_t addr = 512 * MB;  // 0x20000000
-    for (int i = 0; i < MAX_PROCESS_ELF_SECTIONS; i++) {
-        mem_region_t *r = &proc->memory.elf_sections[i];
-        addr = max(addr, round_up_4k(r->address + r->size));
-    }
-    size_t size = 64 * KB;
+    virt_addr_t addr = VIRT_ADDR_SPACE_STACK_TOP;
+    size_t size = VIRT_ADDR_SPACE_HEAP_INITIAL_SIZE;
 
     mem_region_t region = mem_region_of(addr, size, REGION_USAGE_HEAP | REGION_WRITE_ENABLE | REGION_USER_ACCESSIBLE);
     error_t err = mem_region_allocate_and_map(&region, proc->memory.page_dir);
@@ -692,13 +690,20 @@ static error_t create_process_object(bool is_user_proc, page_dir_t pd, process_t
     proc->name = kstrdup(name);
     if (proc->name == NULL) { err = ERR_NO_MEMORY; goto failed; }
 
+    err = dyntable_initialize(&proc->memory.mmap_infos, sizeof(proc_mmap_info_t));
+    if (err) goto failed;
+
     *proc_ptr = proc;
     return OK;
 
 failed:
-    if (proc && proc->name) kfree(proc->name);
-    if (proc && proc->memory.ring0_stack.address) kfree((void *)proc->memory.ring0_stack.address);
-    if (proc) kfree(proc);
+    if (proc && proc->name)
+        kfree(proc->name);
+    if (proc && proc->memory.ring0_stack.address)
+        kfree((void *)proc->memory.ring0_stack.address);
+    dyntable_cleanup(&proc->memory.mmap_infos);
+    if (proc)
+        kfree(proc);
     return traceable(err);
 }
 
@@ -758,10 +763,10 @@ error_t process_create_for_spawn(process_t *parent, const char *file_path, char 
     if (err) goto failed;
 
     uint32_t user_stack_pointer;
-    err = capture_argv_envp(argv, envp, 2 * GB, &page_buffer, &user_stack_pointer);
+    err = capture_argv_envp(argv, envp, VIRT_ADDR_SPACE_STACK_TOP, &page_buffer, &user_stack_pointer);
     if (err) goto failed;
 
-    err = create_user_stack(child, 2 * GB, page_buffer);
+    err = create_user_stack(child, VIRT_ADDR_SPACE_STACK_TOP, page_buffer);
     if (err) goto failed;
 
     err = create_kernel_stack(child, user_exec_address, user_stack_pointer, NULL);
@@ -796,7 +801,7 @@ error_t process_replace_for_exec(process_t *proc, const char *file_path, char **
 
     // capture arguments passed in, before destroying the heap.
     uint32_t user_stack_pointer;
-    err = capture_argv_envp(argv, envp, 2 * GB, &page_buffer, &user_stack_pointer);
+    err = capture_argv_envp(argv, envp, VIRT_ADDR_SPACE_STACK_TOP, &page_buffer, &user_stack_pointer);
     if (err) goto failed;
 
     // improve this:
@@ -826,7 +831,7 @@ error_t process_replace_for_exec(process_t *proc, const char *file_path, char **
     err = create_user_heap(proc);
     if (err) goto failed;
 
-    err = create_user_stack(proc, 2 * GB, page_buffer);
+    err = create_user_stack(proc, VIRT_ADDR_SPACE_STACK_TOP, page_buffer);
     if (err) goto failed;
 
     // we maintain the same kernel stack (same esp0), but need to change the user addresses
@@ -905,7 +910,11 @@ void proc_destroy(process_t *proc) {
     destroy_user_stack(proc);
     destroy_kernel_stack(proc);
     destroy_filesystem_stuff(proc);
+    proc_mmap_on_proc_exit(proc);
+    dyntable_cleanup(&proc->memory.mmap_infos);
 
+
+    // after this we cannot access things in the process namespace
     if (proc->memory.page_dir != 0 && proc->memory.page_dir != proc_deps.kernel_pd)
         proc_deps.memory_mapper->destroy_address_space(proc_deps.memory_mapper, proc->memory.page_dir);
     
@@ -931,27 +940,8 @@ error_t proc_sbrk(process_t *proc, int difference, virt_addr_t *orig_break) {
         size_t num_pages = difference / PAGE_SIZE;
         log_debug("rounded diff %d, new_break 0x%08x, num_pages %d", difference, new_break, num_pages);
 
-        log_debug_fmt(proc_regions_log_formatter, "before sbrk", proc);
+        // log_debug_fmt(proc_regions_log_formatter, "before sbrk", proc);
 
-
-        /*
-            BUG: there is a bug here, it seems we are not updating the mappings for this new extension of memory
-            proc_sbrk(pid=1, difference=262144) entered
-
-            after sbrk user heap VM mapping
-            after sbrk     virt 0x20000000..0x20010000 -> phys 0x0200c000..0x0201c000    16 pages  PT -------UWP  PD -------UWP
-            after sbrk     virt 0x20010000..0x20011000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
-            after sbrk     virt 0x20011000..0x20012000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
-            after sbrk     virt 0x20012000..0x20013000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
-            after sbrk     virt 0x20013000..0x20014000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
-            after sbrk     virt 0x20014000..0x20015000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
-            after sbrk     virt 0x20015000..0x20016000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
-            after sbrk     virt 0x20016000..0x20017000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
-            after sbrk     virt 0x20017000..0x20018000 -> phys 0x00000000..0x00001000     1 pages  PT ----------  PD -------UWP
-            ...
-            all the above entries are not even present!!!!!
-        */
-        
         error_t err = proc_deps.memory_mapper->map_anonymous(proc_deps.memory_mapper, proc->memory.page_dir, new_break, num_pages, VM_BIT_USER | VM_BIT_RW);
         if (err) {
             log_error("Error moving break for process %s[%d], diff=%d, pages=%d", proc->name, proc->pid, difference, num_pages);
@@ -959,7 +949,7 @@ error_t proc_sbrk(process_t *proc, int difference, virt_addr_t *orig_break) {
         }
 
         proc->memory.user_heap.size += difference;
-        log_debug_fmt(proc_regions_log_formatter, "after sbrk", proc);
+        // log_debug_fmt(proc_regions_log_formatter, "after sbrk", proc);
     }
     
     log_debug("proc_sbrk() leaving");

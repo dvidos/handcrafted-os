@@ -73,6 +73,13 @@ MODULE("PROC", LOG_LEVEL_DEBUG);
 process_dependencies_t proc_deps; // used my process only internally
 
 void initialize_proc(process_dependencies_t pd) {
+    ASSERT(pd.kernel_pd > 0);
+    ASSERT(pd.allocator != NULL);
+    ASSERT(pd.memory_mapper != NULL);
+    ASSERT(pd.paging != NULL);
+    ASSERT(pd.phys_page != NULL);
+    ASSERT(pd.shared_mem != NULL);
+
     proc_deps = pd;
 }
 

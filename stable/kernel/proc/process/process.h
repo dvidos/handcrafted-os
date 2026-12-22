@@ -3,32 +3,35 @@
 
 #include "../../include/ctypes.h"
 #include "../../utils/mutex.h"
+#include "../../klib/dyntable.h"
 #include "../../filesys/vfs_api.h"
 #include "../../filesys/fs_driver.h"
 #include "../../arch/stack_frames.h"
 #include "../../memory/virtual/memory_mapper.h"
+#include "../../memory/shared/shared_memory.h"
 #include "../../memory/mem_region.h"
 #include "../../include/uapi/framebuffer.h"
 
 /**
- * Virtual memory map of a process (if user process, not kernel task)
- * 
- * 0x40000000  2GB, top of stack (growing down)
- * 0x00xxxxxx  heap (growing up)
- * 0x00xxxxxx  bss segment
- * 0x00xxxxxx  data segment
- * 0x08000000  128 MB, text segment (0x08048000  typical ELF entry point)
+ * Virtual memory map of a user process
  */
+//      ----------------------------        ---------
+#define VIRT_ADDR_SPACE_ELF_BASE             128 * MB    // starts at 0x0800_0000
+#define VIRT_ADDR_SPACE_ELF_SIZE             128 * MB    // all elf segments, up to 256MB
+//      ----------------------------        ---------
+#define VIRT_ADDR_SPACE_HEAP_BASE            256 * MB    // heap pointers appear as 0x1000_0000
+#define VIRT_ADDR_SPACE_HEAP_MAX_SIZE        512 * MB    //      ... all the way to 0x2FFF_FFFF
+#define VIRT_ADDR_SPACE_HEAP_INITIAL_SIZE      1 * MB    // don't allocate too much without reason
+//      ----------------------------        ---------
+#define VIRT_ADDR_SPACE_MEMMAP_BASE          768 * MB    // shared pointers appear as 0x3000_0000
+#define VIRT_ADDR_SPACE_MEMMAP_SIZE          512 * MB    //        ... all the way to 0x4FFF_FFFF
+//      ----------------------------        ---------
+#define VIRT_ADDR_SPACE_STACK_TOP           1536 * MB    // stack will be up to 0x5FFF_FFFF
+#define VIRT_ADDR_SPACE_STACK_MAX_SIZE         8 * MB    //  the lowest will be 0x5F80_0000
+#define VIRT_ADDR_SPACE_STACK_INITIAL_SIZE     1 * MB    // don't allocate too much without reason
+//      ----------------------------        ---------
 
- 
-// used to detect stack overflows
-#define STACK_BOTTOM_MAGIC_VALUE    0x12345678
 
-
-
-
-// posix has it, i think
-// typedef uint16_t pid_t;
 
 // the process describing structure
 typedef struct process process_t;
@@ -81,6 +84,18 @@ typedef struct ipc_message {
 } ipc_message_t;
 
 
+typedef enum {
+    PROC_MMAP_KIND_FRAMEBUFFER = 1,
+    PROC_MMAP_KIND_SHARED_MEM,
+} proc_mmap_kind_t;
+
+typedef struct proc_mmap_info {
+    mem_region_t region;       // virtual address, byte size, permissions, label
+    proc_mmap_kind_t kind;     // determines teardown and refcount semantics
+    shm_id_t shm_id;           // valid when kind == PROC_MMAP_KIND_SHM
+} proc_mmap_info_t;
+
+
 
 // the fundamental process information for multi tasking
 struct process {
@@ -108,8 +123,7 @@ struct process {
         mem_region_t user_stack;   // could have a guard page, for stack underflow
         mem_region_t user_heap;    // could have a guard page, for heap overflow
 
-        bool has_mapped_framebuffer; // between heap and stack, at 1GB (0x40000000)
-        // TODO: we actually need expandable dyntable of regions
+        dyntable_t mmap_infos; // item type is `proc_mmap_info_t`
     } memory;
 
     // should mirror where the process is: running_proc variable, ready_list, block_list, terminated_list.
@@ -132,22 +146,27 @@ struct process {
     vfs_context_t vfs_ctx;
     char *cwd_path;
 
+    // could convert to dynamic table
     open_file_t *file_handles[MAX_FILE_HANDLES];
 
+    // could convert to dynamic table
     ipc_message_t ipc_messages[MAX_IPC_MESSAGES];
     int ipc_messages_count;
     ipc_message_t *ipc_message_reply_ptr;
 };
 
 
+// the dependencies of the process management subsystem
 typedef struct process_dependencies {
     page_dir_t kernel_pd;
     page_allocator_t *allocator;
     memory_mapper_t *memory_mapper;
     physical_page_ops_t *phys_page;
     paging_control_t *paging;
+    shared_memory_t *shared_mem;
+
     struct {
-        uintptr_t address;
+        phys_addr_t address;
         int width;
         int height;
         int pitch;
@@ -240,12 +259,20 @@ int proc_pipe(process_t *proc, int fds[]);
 open_file_t *proc_get_open_file(process_t *proc, int handle);
 
 // proc_ipc.c
-error_t proc_send(process_t *proc, pid_t target_pid, ipc_message_t message);
+error_t proc_send(process_t *proc, pid_t target_pid, ipc_message_t *message);
 error_t proc_receive(process_t *proc, pid_t *sender_pid, ipc_message_t *msg);
 error_t proc_send_receive(process_t *proc, pid_t target_pid, ipc_message_t *message);
 error_t proc_reply(process_t *proc, pid_t target_pid, ipc_message_t *response);
 
 
+// shared memory
+error_t proc_shm_create(process_t *proc, size_t page_count, uint32_t flags, shm_id_t *out_id);
+error_t proc_shm_map(process_t *proc, shm_id_t id, bool writable, virt_addr_t *out_addr);
+error_t proc_shm_unmap(process_t *proc, virt_addr_t addr);
+error_t proc_shm_destroy(process_t *proc, shm_id_t id);
+error_t proc_shm_info(process_t *proc, shm_id_t id, shm_seg_info_t *out);
+error_t proc_map_framebuffer(process_t *proc, framebuffer_info_t *out_info, void **out_virt_addr);
+void proc_mmap_on_proc_exit(process_t *proc);
 
 // debug.c
 void dump_process_table();
@@ -253,9 +280,6 @@ const char *proc_get_status_name(enum process_state state);
 const char *proc_get_block_reason_name(enum block_reasons reason);
 void proc_log_formatter(log_write_stream_t *stream, va_list args);
 void proc_regions_log_formatter(log_write_stream_t *stream, va_list args);
-
-// proc_framebuffer.c
-error_t proc_map_framebuffer(process_t *proc, framebuffer_info_t *out_info, void **out_virt_addr);
 
 
 #endif

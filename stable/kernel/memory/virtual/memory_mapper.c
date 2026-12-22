@@ -209,10 +209,42 @@ static error_t mm_map_fixed(memory_mapper_t *mapper, page_dir_t pd_addr, virt_ad
     return OK;
 }
 
-static error_t mm_map_shared(memory_mapper_t *mapper, page_dir_t src_pd, virt_addr_t src_vaddr, page_dir_t dst_pd, virt_addr_t dst_vaddr, size_t page_count, uint32_t vm_bits) {
+static error_t mm_map_pages(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, const phys_addr_t *paddr_array, size_t page_count, uint32_t vm_bits) {
     ASSERT(mapper != NULL && mapper->private_data != NULL);
     memory_mapper_private_data_t *mm = (memory_mapper_private_data_t *)mapper->private_data;
-    return ERR_NOT_IMPLEMENTED;
+
+    if (pd_addr == 0 || vaddr == 0 || paddr_array == NULL || page_count == 0 || !vm_is_page_aligned(vaddr) || (vm_bits & ~VM_MAP_PAGES_ALLOWED_BITS))
+        return ERR_INVALID_ARG;
+    
+    virt_addr_t curr_vaddr = vaddr;
+    error_t err;
+
+    for (size_t page_no = 0; page_no < page_count; page_no++) {
+        uint32_t pd_idx = vm_page_dir_index(curr_vaddr);
+        uint32_t pt_idx = vm_page_table_index(curr_vaddr);
+
+        err = ensure_page_table_exists(mm, pd_addr, pd_idx, (vm_bits & VM_BIT_USER));
+        if (err) {
+            if (page_no > 0) mapper->unmap(mapper, pd_addr, vaddr, page_no);
+            return err;
+        }
+
+        uint32_t existing = mm->indexer->get_table_entry(mm->indexer, pd_addr, pd_idx, pt_idx);
+        if (vm_is_entry_present(existing)) {
+            if (page_no > 0) mapper->unmap(mapper, pd_addr, vaddr, page_no);
+            return ERR_ALREADY_EXISTS;
+        }
+
+        // important: this is *NOT* allocator managed
+        uint32_t entry = vm_create_page_table_entry((uintptr_t)paddr_array[page_no], vm_bits | VM_BIT_PRESENT);
+
+        mm->indexer->set_table_entry(mm->indexer, pd_addr, pd_idx, pt_idx, entry);
+        mm->indexer->invalidate_if_active(mm->indexer, pd_addr, curr_vaddr);
+
+        curr_vaddr += PAGE_SIZE;
+    }
+    
+    return OK;
 }
 
 static error_t mm_map_file(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, size_t page_count, void *vfs_node, size_t file_offset, uint32_t vm_bits) {
@@ -472,7 +504,7 @@ memory_mapper_t *create_memory_mapper(
     mapper_instance.destroy_address_space = mm_destroy_address_space;
     mapper_instance.map_anonymous = mm_map_anonymous;
     mapper_instance.map_fixed = mm_map_fixed;
-    mapper_instance.map_shared = mm_map_shared;
+    mapper_instance.map_pages = mm_map_pages;
     mapper_instance.map_file = mm_map_file;
     mapper_instance.unmap = mm_unmap;
     mapper_instance.resolve = mm_resolve;
@@ -711,6 +743,47 @@ static void test_mm_map_anonymous_fails_on_later_frame_alloc(void) {
     error_t err = mm_map_anonymous(mm, TEST_KERNEL_PD_ADDR, vaddr, 2u, VM_BIT_RW);
 
     ASSERT(err != OK);
+}
+
+static void test_mm_map_pages_happy_path(void) {
+    mock_page_table_access_t pta;
+    mock_physical_page_ops_t phys_ops;
+    mock_page_allocator_t page_alloc;
+
+    mock_page_table_access_init(&pta);
+    mock_physical_page_ops_init(&phys_ops);
+    mock_page_allocator_init(&page_alloc, 0x01000000u);
+
+    page_dir_t pd = 0x00090000u;
+
+    memory_mapper_private_data_t mm = {
+        .allocator = &page_alloc.iface,
+        .indexer = &pta.iface,
+        .phys_ops = &phys_ops.iface,
+        .kernel_pd = pd,
+    };
+
+    memory_mapper_t mapper = {
+        .private_data = &mm,
+        .map_pages = mm_map_pages,
+    };
+
+    virt_addr_t vaddr = 0x30000000u;
+    phys_addr_t frames[3] = { 0x00500000u, 0x00123000u, 0x009ab000u };
+
+    ASSERT(mapper.map_pages(&mapper, pd, vaddr, frames, 3, VM_BIT_USER | VM_BIT_RW) == OK);
+
+    for (size_t i = 0; i < 3; i++) {
+        virt_addr_t page_va = vaddr + (virt_addr_t)(i * PAGE_SIZE);
+        uint32_t pd_idx = vm_page_dir_index(page_va);
+        uint32_t pt_idx = vm_page_table_index(page_va);
+        uint32_t pte = pta.iface.get_table_entry(&pta.iface, pd, pd_idx, pt_idx);
+
+        ASSERT((pte & ~0xFFFu) == frames[i]);
+        ASSERT((pte & VM_BIT_PRESENT) != 0);
+        ASSERT((pte & VM_BIT_USER) != 0);
+        ASSERT((pte & VM_BIT_RW) != 0);
+    }
 }
 
 static void test_mm_unmap_handles_unmapped_vaddr(void) {

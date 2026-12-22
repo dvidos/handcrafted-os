@@ -42,7 +42,7 @@ static process_t *find_proc_by_pid(pid_t pid) {
 
 // ---------------------------------------------
 
-error_t proc_send(process_t *proc, pid_t target_pid, ipc_message_t message) {
+error_t proc_send(process_t *proc, pid_t target_pid, ipc_message_t *message) {
     // enqueue into target's message queue, block until they have space
     ASSERT(proc != NULL);
     ASSERT(target_pid > 0);
@@ -53,7 +53,7 @@ error_t proc_send(process_t *proc, pid_t target_pid, ipc_message_t message) {
 
     while (true) {
         if (!message_queue_is_full(recipient)) {
-            append_message_to_queue(recipient, &message);
+            append_message_to_queue(recipient, message);
             return OK;
         }
         

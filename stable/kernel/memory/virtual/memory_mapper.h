@@ -19,7 +19,7 @@ struct memory_mapper_t {
 
     error_t (*map_anonymous)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, size_t page_count, uint32_t vm_bits);
     error_t (*map_fixed)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, phys_addr_t paddr, size_t page_count, uint32_t vm_bits);
-    error_t (*map_shared)(memory_mapper_t *mapper, page_dir_t src_pd, virt_addr_t src_vaddr, page_dir_t dst_pd, virt_addr_t dst_vaddr, size_t page_count, uint32_t vm_bits);
+    error_t (*map_pages)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, const phys_addr_t *paddr_array, size_t page_count, uint32_t vm_bits);
     error_t (*map_file)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, size_t page_count, void *vfs_node, size_t file_offset, uint32_t vm_bits);
 
     error_t (*unmap)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, size_t page_count);
