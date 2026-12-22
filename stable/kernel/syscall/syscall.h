@@ -2,7 +2,7 @@
 #define _SYSCALL_H
 
 #include "../include/ctypes.h"
-#include "../arch/idt.h"
+#include "../arch/stack_frames.h"
 
 struct syscall_stack
 {
@@ -17,7 +17,8 @@ struct syscall_stack
     };
 };
 
-// int isr_syscall(struct syscall_stack stack);
 int isr_syscall(interrupt_frame_t *regs);
+
+
 
 #endif

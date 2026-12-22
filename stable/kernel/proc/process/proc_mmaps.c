@@ -221,7 +221,8 @@ error_t proc_map_framebuffer(process_t *proc, framebuffer_info_t *out_info, void
 }
 
 void proc_mmap_on_proc_exit(process_t *proc) {
-    // we should release anything we have not released,
-    // and/or destroy anything we own.
+    // we should release anything we have not released (using the mmap regions)
+    // unmap the framebuffer (or will PD destruction take care of it?)
+    // at the very least destroy any shared memory segments that we own, still living
     
 }

@@ -5,9 +5,9 @@
 ## Immediate next steps
 
 * Start GUI work.
-  * Make /bin/init smart to understand text mode vs graphics mode.
-  * Use shared memory (shm_create/open/close)
-  * Service Registry to discover the graphics server pid
+  * ~~Make /bin/init smart to understand text mode vs graphics mode.~~
+  * ~~Use shared memory (shm_create/open/close)~~
+  * ~~Service Registry to discover the graphics server pid~~
     * proc_svc() functions.
     * expose them via libc
   * IPC for the control plane
@@ -44,6 +44,8 @@
 * In order to start a graphics manager:
   * IPC
   * Shareable physical memory pages
+* Make VFS vtable driven, with dependencies
+
 
 Two prongs:
 

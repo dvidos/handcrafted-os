@@ -8,7 +8,7 @@
 typedef uint32_t svc_id_t;
 
 enum {
-    SVC_GSERVER = 1u,
+    SVC_GSERVER = 1u, // compositor, graphics server
     SVC_NETD    = 2u,
     SVC_PRINTD  = 3u
 };
