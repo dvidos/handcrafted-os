@@ -4,8 +4,8 @@ int ipc_send(uint32_t target_pid, ipc_message_t *message) {
     return syscall(SYS_IPC_SEND, target_pid, (int)message, 0, 0, 0);
 }
 
-int ipc_receive(uint32_t *out_sender_pid, ipc_message_t *out_msg) {
-    return syscall(SYS_IPC_RECEIVE, (int)out_sender_pid, (int)out_msg, 0, 0, 0);
+int ipc_receive(ipc_message_t *out_msg) {
+    return syscall(SYS_IPC_RECEIVE, (int)out_msg, 0, 0, 0, 0);
 }
 
 int ipc_send_receive(uint32_t target_pid, ipc_message_t *message) {

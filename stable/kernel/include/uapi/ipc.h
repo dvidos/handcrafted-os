@@ -1,11 +1,19 @@
 #pragma once
 #include "base.h"
 
+typedef enum ipc_header_flags {
+    IHF_NONE        = 0,
+    IHF_NEEDS_REPLY = 1,
+} ipc_header_flags_t;
+
 
 typedef struct ipc_message {
-    pid_t sender;
-    uint32_t type; // application dependent
+    struct {
+        pid_t sender;
+        ipc_header_flags_t flags;
+    } header;
 
+    uint32_t msg; // application dependent
     union {
         struct {
             uint32_t a1;

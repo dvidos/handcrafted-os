@@ -181,8 +181,8 @@ static inline int sys_ipc_send(pid_t target_pid, ipc_message_t *message_ptr) {
         return -404;
     return (int)proc_send(running_process(), recipient, message_ptr);
 }
-static inline int sys_ipc_receive(pid_t *sender_pid_ptr, ipc_message_t *message_ptr) {
-    return (int)proc_receive(running_process(), sender_pid_ptr, message_ptr);
+static inline int sys_ipc_receive(ipc_message_t *message_ptr) {
+    return (int)proc_receive(running_process(), message_ptr);
 }
 static inline int sys_ipc_send_rcv(pid_t target_pid, ipc_message_t *message_ptr) {
     process_t *recipient = find_process_by_pid(target_pid);
@@ -373,7 +373,7 @@ void isr_syscall(interrupt_frame_t *frame) {
             return_value = sys_ipc_send((pid_t)arg1, (ipc_message_t *)arg2);
             break;
         case SYS_IPC_RECEIVE: 
-            return_value = sys_ipc_receive((pid_t *)arg1, (ipc_message_t *)arg2);
+            return_value = sys_ipc_receive((ipc_message_t *)arg1);
             break;
         case SYS_IPC_SEND_RCV: 
             return_value = sys_ipc_send_rcv((pid_t)arg1, (ipc_message_t *)arg2);
@@ -412,12 +412,12 @@ void isr_syscall(interrupt_frame_t *frame) {
         log_critical("Syscall garbled stack detected! Stack dump follows, from guard downwards");
         log_debug_hex((void *)&stack_guard, 16 * 16, (uint32_t)&stack_guard);
     }
-    if (return_value < 0)
-        log_warn("proc %s (pid %d) -> syscall(%d, %d, %d, %d, %d, %d) returning %d", 
-            running_proc == NULL ? "" : running_proc->name,
-            running_proc == NULL ? -1 : (int)running_proc->pid,
-            arg0, arg1, arg2, arg3, arg4, arg5, return_value
-        );
+    // if (return_value < 0)
+    //     log_warn("proc %s (pid %d) -> syscall(%d, %d, %d, %d, %d, %d) returning %d", 
+    //         running_proc == NULL ? "" : running_proc->name,
+    //         running_proc == NULL ? -1 : (int)running_proc->pid,
+    //         arg0, arg1, arg2, arg3, arg4, arg5, return_value
+    //     );
 
     // both positive and negative values tested and supported
     frame->eax = return_value;

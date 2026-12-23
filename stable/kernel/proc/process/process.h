@@ -135,7 +135,7 @@ struct process {
     // could convert to dynamic table
     ipc_message_t ipc_messages[MAX_IPC_MESSAGES];
     int ipc_messages_count;
-    ipc_message_t *ipc_message_reply_ptr;
+    ipc_message_t ipc_reply;
 };
 
 
@@ -243,7 +243,7 @@ open_file_t *proc_get_open_file(process_t *proc, int handle);
 
 // proc_ipc.c
 error_t proc_send(process_t *sender, process_t *recipient, ipc_message_t *message);
-error_t proc_receive(process_t *proc, pid_t *sender_pid, ipc_message_t *msg);
+error_t proc_receive(process_t *proc, ipc_message_t *msg);
 error_t proc_send_receive(process_t *sender, process_t *recipient, ipc_message_t *message);
 error_t proc_reply(process_t *sender, process_t *recipient, ipc_message_t *response);
 

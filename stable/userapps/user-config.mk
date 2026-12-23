@@ -20,7 +20,7 @@ LIBC             := $(LIBC_LIB_DIR)/libc.a
 
 
 CFLAGS = \
-	-std=gnu99 -ffreestanding -Wall -Wextra -Wno-unused-parameter -O2 \
+	-std=gnu99 -ffreestanding -Wall -Wextra -Wno-unused-parameter -g -O2 \
 	-I$(LIBC_INCLUDE_DIR)
 
 LDFLAGS = -nostdlib -L$(LIBC_LIB_DIR) -lc

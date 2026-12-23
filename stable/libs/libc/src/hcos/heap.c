@@ -86,14 +86,14 @@ void __init_heap() {
     heap.last_header = tail;
 
     // syslog_debug("Heap initialized, %d bytes at 0x%x", heap.end_address - heap.start_address, heap.start_address);
-    syslog_info("Heap initialized, %d bytes at 0x%x", heap.end_address - heap.start_address, heap.start_address);
+    syslog_debug("Heap initialized, %d bytes at 0x%x", heap.end_address - heap.start_address, heap.start_address);
 }
 
 static void extend_heap() {
     size_t curr_size = heap.end_address - heap.start_address;
     size_t max_diff = 512 * 1014 * 1024; // 512 MB, cannot go more than 2GB due to int
     int diff = (int)(curr_size < max_diff ? curr_size : max_diff);
-    syslog_info("heap is %u KB, extending by %d KB", (curr_size / 1024), (diff / 1024));
+    syslog_debug("heap is %u KB, extending by %d KB", (curr_size / 1024), (diff / 1024));
 
     void *old_end = sbrk(diff);
     void *new_end = sbrk(0);
@@ -162,7 +162,6 @@ void *__malloc(size_t size, char *explanation, char *file, uint16_t line) {
         curr = find_free_usable_block(size);
         if (curr != NULL)
             break;
-        syslog_trace("extending heap");
         extend_heap();
     }
 

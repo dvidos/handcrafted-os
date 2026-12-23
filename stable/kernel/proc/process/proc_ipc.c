@@ -41,7 +41,8 @@ error_t proc_send(process_t *sender, process_t *recipient, ipc_message_t *messag
 
     if (recipient->state == TERMINATED)
         return ERR_TERMINATED;
-    message->sender = sender->pid;
+    message->header.sender = sender->pid;
+    message->header.flags = IHF_NONE;
     
     while (true) {
         if (!message_queue_is_full(recipient)) {
@@ -58,16 +59,14 @@ error_t proc_send(process_t *sender, process_t *recipient, ipc_message_t *messag
     }
 }
 
-error_t proc_receive(process_t *proc, pid_t *sender_pid, ipc_message_t *msg) {
+error_t proc_receive(process_t *proc, ipc_message_t *message) {
     // return message from queue, block until there is a message
     ASSERT(proc != NULL);
-    ASSERT(sender_pid != NULL);
-    ASSERT(msg != NULL);
+    ASSERT(message != NULL);
 
     while (true) {
         if (!message_queue_is_empty(proc)) {
-            extract_message_from_queue(proc, msg);
-            *sender_pid = msg->sender;
+            extract_message_from_queue(proc, message);
 
             // wake any possible senders waiting to send to us
             unblock_process_that(IPC_WAIT_SEND, proc);
@@ -91,6 +90,9 @@ error_t proc_send_receive(process_t *sender, process_t *recipient, ipc_message_t
     if (recipient->state == TERMINATED)
         return ERR_TERMINATED;
     
+    message->header.sender = sender->pid;
+    message->header.flags = IHF_NEEDS_REPLY;
+
     // first send the message
     while (true) {
         if (!message_queue_is_full(recipient)) {
@@ -106,10 +108,10 @@ error_t proc_send_receive(process_t *sender, process_t *recipient, ipc_message_t
         proc_block(sender, IPC_WAIT_SEND, recipient);
     }
 
-    // set message place holder and wait for reply
-    sender->ipc_message_reply_ptr = message;
+    // wait for reply, then copy to the passed message structure
     proc_block(sender, IPC_WAIT_REPLY, recipient);
-    sender->ipc_message_reply_ptr = NULL;
+    memcpy(message, &sender->ipc_reply, sizeof(ipc_message_t));
+
     return OK;
 }
 
@@ -124,14 +126,15 @@ error_t proc_reply(process_t *sender, process_t *recipient, ipc_message_t *respo
     bool waiting_reply_from_us = 
         recipient->state == BLOCKED && 
         recipient->block_reason == IPC_WAIT_REPLY && 
-        recipient->block_channel == sender &&
-        recipient->ipc_message_reply_ptr != NULL;
+        recipient->block_channel == sender;
     if (!waiting_reply_from_us)
         return ERR_RECIPIENT_NOT_READY;
 
-    memcpy(recipient->ipc_message_reply_ptr, response, sizeof(ipc_message_t));
+    response->header.sender = sender->pid;
+    response->header.flags = 0;
+    memcpy(&recipient->ipc_reply, response, sizeof(ipc_message_t));
     unblock_process_that(IPC_WAIT_REPLY, sender);
-    proc_yield(sender);
+    proc_yield(sender); // reply does not block, but at least yields for faster processing.
 
     return OK;
 }

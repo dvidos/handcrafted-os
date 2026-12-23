@@ -8,7 +8,8 @@
                 "${workspaceFolder}/libs/**",
                 "${workspaceFolder}/userapps/**",
                 "${workspaceFolder}/build/rootfs/usr/include/**",
-                "${workspaceFolder}/**"
+                "${workspaceFolder}/**",
+                "${workspaceFolder}/build/rootfs/usr/include"
             ],
             "defines": [
                 "__i386__",

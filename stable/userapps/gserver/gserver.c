@@ -12,6 +12,8 @@
 #include <gui/gui.h>
 #include <hcos/svc_registry.h>
 #include <hcos/ipc.h>
+#include <kernel/ipc.h>
+#include <assert.h>
 
 // ----------------------------------------------------------------
 
@@ -59,7 +61,7 @@ void present_buffer_on_screen(struct fb *fb) {
 
 // ---------------------------------------------------------
 
-int draw_colorful_background() {
+void draw_colorful_background() {
     struct fb fb;
     initialize_framebuffer_values(&fb);
 
@@ -95,35 +97,49 @@ void register_as_graphics_server() {
     }
 }
 
+void handle_request(const ipc_message_t *request, ipc_message_t *response) {
+    assert(request != NULL);
+    assert(response != NULL);
+    assert(request != response);
+
+    memset(response, 0, sizeof(ipc_message_t));
+    response->msg = request->msg + 1;
+}
+
 void consume_and_serve_requests() {
-    uint32_t sender_pid;
-    ipc_message_t msg;
+    ipc_message_t request;
+    ipc_message_t response;
     int err;
 
     while (true) {
         syslog_info("Waiting for IPC message");
-        err = ipc_receive(&sender_pid, &msg);
+        err = ipc_receive(&request);
         if (err) {
             syslog_warn("Error %d waiting for IPC message, retrying", err);
             continue;
         }
 
-        syslog_info("Got message from pid %u: sender=%u, type=%u", sender_pid, msg.sender, msg.type);
-        // should reply...
-        msg.type = 333;
-        syslog_warn("Sending message to pid=%d", sender_pid);
-        err = ipc_send(sender_pid, &msg);
-        if (err)
-            syslog_warn("Error %d replying to IPC message", err);
+        bool wants_reply = request.header.flags & IHF_NEEDS_REPLY;
+        syslog_info("Got message: sender=%u, reply=%u, msg=%u", request.header.sender, wants_reply ? 1 : 0, request.msg);
+        handle_request(&request, &response);
+
+        if (wants_reply) {
+            syslog_warn("Sending reply to message");
+            err = ipc_reply(request.header.sender, &response);
+            if (err)
+                syslog_warn("Error %d replying to IPC message", err);
+        } else {
+            // maybe they don't want reply at all, maybe it's fire and forget...
+            syslog_warn("Sending message to pid=%d", request.header.sender);
+            err = ipc_send(request.header.sender, &response);
+            if (err)
+                syslog_warn("Error %d sending IPC message", err);
+        }
     }
 }
 
 int main(int argc, char *argv[]) {
     syslog_info("gserver running...");
-
-    int gfv = gfx_version();
-    int guv = gui_version();
-    syslog_info("gfx version: %d, gui version: %d", gfv, guv);
 
     draw_colorful_background();
     register_as_graphics_server();
