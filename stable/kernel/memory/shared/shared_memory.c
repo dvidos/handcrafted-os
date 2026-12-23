@@ -16,7 +16,7 @@ typedef struct shm_segment {
     size_t page_count;
     phys_addr_t *phys_pages_array;  // array acquired via kheap
     uint32_t flags;
-    uint32_t refs;            // how many processes have this claimed, creator sets to 1.
+    uint32_t ref_count;            // how many processes have this claimed, creator sets to 1.
     bool owner_destroyed;     // owner has left the party. allow existing claims only, till they release.
 } shm_segment_t;
 
@@ -91,7 +91,7 @@ static error_t shared_memory_create(shared_memory_t *shm, size_t page_count, uin
 
     seg.owner_pid = owner_pid;
     seg.flags = flags;
-    seg.refs = 0; // the owner will map and retain this
+    seg.ref_count = 0; // the owner will map and retain this
     seg.owner_destroyed = false;
 
     error_t err = dyntable_append(&data->segments_table, &seg);
@@ -120,7 +120,7 @@ static error_t shared_memory_get_info(shared_memory_t *shm, shm_id_t id, shm_seg
     out_info->flags           = seg->flags;
     out_info->owner_pid       = seg->owner_pid;
     out_info->page_count      = seg->page_count;
-    out_info->refs            = seg->refs;
+    out_info->ref_count            = seg->ref_count;
     out_info->owner_destroyed = seg->owner_destroyed;
     return OK;
 }
@@ -155,7 +155,7 @@ static error_t shared_memory_retain(shared_memory_t *shm, shm_id_t id) {
     if (seg->owner_destroyed)
         return ERR_TERMINATED;
     
-    seg->refs++;
+    seg->ref_count++;
     return OK;
 }
 
@@ -168,13 +168,13 @@ static error_t shared_memory_release(shared_memory_t *shm, shm_id_t id) {
     if (seg == NULL)
         return ERR_NOT_FOUND;
 
-    if (seg->refs == 0) {
+    if (seg->ref_count == 0) {
         log_warn("Releasing shm id %d, with ref count of zero", id);
         return OK;
     }
 
-    seg->refs--;
-    if (seg->refs == 0) {
+    seg->ref_count--;
+    if (seg->ref_count == 0) {
         release_segment_pages_and_heap(data, seg);
 
         if (seg->owner_destroyed) {
@@ -204,7 +204,7 @@ static error_t shared_memory_destroy(shared_memory_t *shm, shm_id_t id, pid_t ca
     seg->owner_destroyed = true;
 
     // owner is destroying this segment, but there may be others that use it.
-    if (seg->refs == 0) {
+    if (seg->ref_count == 0) {
         release_segment_pages_and_heap(data, seg);
         dyntable_remove(&data->segments_table, index);
     }
@@ -317,7 +317,7 @@ static void test_create_get_info_and_destroy_unshared(void) {
     ASSERT(info.id == id);
     ASSERT(info.owner_pid == 10);
     ASSERT(info.page_count == 4);
-    ASSERT(info.refs == 0);
+    ASSERT(info.ref_count == 0);
     ASSERT(info.owner_destroyed == false);
 
     ASSERT(shm.destroy(&shm, id, 99) == ERR_NOT_PERMITTED);
@@ -345,7 +345,7 @@ static void test_retain_release_deferred_destroy_and_get_phpages(void) {
     ASSERT(shm.retain(&shm, id) == OK);
     ASSERT(shm.retain(&shm, id) == OK);
     ASSERT(shm.get_info(&shm, id, &info) == OK);
-    ASSERT(info.refs == 2);
+    ASSERT(info.ref_count == 2);
 
     ASSERT(shm.destroy(&shm, id, 10) == OK);
     ASSERT(mock_release_count == 0);

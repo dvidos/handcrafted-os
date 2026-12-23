@@ -4,19 +4,16 @@
 #include "../../include/ctypes.h"
 #include "../../include/uapi/errors.h"
 
-typedef unsigned long shm_id_t;
+// shm_seg_info_t structure defined in exported file
+#include "../../include/uapi/shmem.h"
 
-typedef struct shm_seg_info {
-    shm_id_t id;
-    pid_t owner_pid;
-    size_t page_count;
-    uint32_t flags;
-    uint32_t refs;
-    bool owner_destroyed;
-} shm_seg_info_t;
+
 
 // this allocator allows for sharing of memory pages
 typedef struct shared_memory shared_memory_t;
+
+typedef uint32_t shm_id_t;
+
 
 // this interface to be used by virtual memory manager and the virtual memory areas 
 struct shared_memory {

@@ -73,6 +73,20 @@
 // framebuffer / graphics
 #define SYS_MAP_FRAMEBUFFER   91   // args: framebuffer_info_t *out_info, void **out_virt_addr
 
+// interprocess comms (minix style)
+#define SYS_IPC_SEND        101
+#define SYS_IPC_RECEIVE     102
+#define SYS_IPC_SEND_RCV    103
+#define SYS_IPC_REPLY       104
+
+// shared memory
+#define SYS_SHM_CREATE      105 // args: page_count, flags, ptr to accept shm_id
+#define SYS_SHM_MAP         106 // args: shm_id, flags (returns virt address)
+#define SYS_SHM_UNMAP       107 // args: virt address
+#define SYS_SHM_DESTROY     108 // args: shm_id
+#define SYS_SHM_INFO        109 // args: shm_id, ptr to accept shm_seg_info_t.
+
+
 
 
 

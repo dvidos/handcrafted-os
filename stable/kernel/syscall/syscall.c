@@ -1,5 +1,3 @@
-#include "../include/bits.h"
-#include "../include/macros.h"
 #include "../arch/cpu.h"
 #include "../include/uapi/errors.h"
 #include "../logger/logger.h"
@@ -9,7 +7,6 @@
 #include "../klib/string.h"
 
 #include "../include/uapi/syscall.h"
-#include "../include/uapi/key_event.h"
 #include "../include/uapi/time.h"
 
 MODULE("SYSCALL", LOG_LEVEL_WARN);
@@ -19,119 +16,115 @@ MODULE("SYSCALL", LOG_LEVEL_WARN);
 _Static_assert(sizeof(uint32_t) == sizeof(void *));
 
 
-static void sys_log_entry(process_t *proc, int level, uint8_t *buffer) {
+static inline void sys_log_entry(process_t *proc, int level, uint8_t *buffer) {
     logger_append("SYSLOG", NULL, 0, proc->name, proc->pid, level, "%s", buffer);
 }
-static void sys_log_hex(process_t *proc, int level, uint8_t *address, uint32_t length, uint32_t starting_num) {
+static inline void sys_log_hex(process_t *proc, int level, uint8_t *address, uint32_t length, uint32_t starting_num) {
     logger_append_hex("SYSLOG", NULL, 0, proc->name, proc->pid, level, address, length, starting_num);
 }
-static void sys_log_proc(process_t *proc, int level) {
+static inline void sys_log_proc(process_t *proc, int level) {
     logger_append_using_formatter("SYSLOG", NULL, 0, proc->name, proc->pid, level, "|", proc_log_formatter, proc);
 }
-
-
-
-static virt_addr_t sys_sbrk(int difference) {
+static inline virt_addr_t sys_sbrk(int difference) {
     virt_addr_t new_break = 0;
     error_t err = proc_sbrk(running_process(), difference, &new_break);
     return err ? 0 : new_break;
 }
-static int sys_exit(int exit_code) {
+static inline int sys_exit(int exit_code) {
     proc_exit(running_process(), exit_code);
     return 0;
 }
-static int sys_sleep(uint32_t milliseconds) {
+static inline int sys_sleep(uint32_t milliseconds) {
     proc_sleep(running_process(), milliseconds);
     return 0;
 }
-static int sys_yield() {
+static inline int sys_yield() {
     proc_yield(running_process());
     return 0;
 }
-static int sys_get_cwd(char *buffer, int length) {
+static inline int sys_get_cwd(char *buffer, int length) {
     return proc_getcwd(running_process(), buffer, length);
 }
-static int sys_chdir(char *path) {
+static inline int sys_chdir(char *path) {
     return proc_chdir(running_process(), path);
 }
-static int sys_open(char *path, int flags) {
+static inline int sys_open(char *path, int flags) {
     return proc_open(running_process(), path, flags);
 }
-static int sys_read(int handle, char *buffer, int length) {
+static inline int sys_read(int handle, char *buffer, int length) {
     return proc_read(running_process(), handle, buffer, length);
 }
-static int sys_write(int handle, char *buffer, int length) {
+static inline int sys_write(int handle, char *buffer, int length) {
     return proc_write(running_process(), handle, buffer, length);
 }
-static int sys_seek(int handle, int offset, int origin) {
+static inline int sys_seek(int handle, int offset, int origin) {
     return proc_seek(running_process(), handle, offset, origin);
 }
-static int sys_close(int handle) {
+static inline int sys_close(int handle) {
     return proc_close(running_process(), handle);
 }
-static int sys_opendir(char *path) {
+static inline int sys_opendir(char *path) {
     return proc_opendir(running_process(), path);
 }
-static int sys_rewinddir(int handle) {
+static inline int sys_rewinddir(int handle) {
     return proc_rewinddir(running_process(), handle);
 }
-// static int sys_readdir(int handle, dirent_t *dirent) {
-static int sys_readdir(int handle, vfs_dirent_t *dirent) {
+static inline int sys_readdir(int handle, vfs_dirent_t *dirent) {
     return proc_readdir(running_process(), handle, dirent);
 }
-static int sys_closedir(int handle) {
+static inline int sys_closedir(int handle) {
     return proc_closedir(running_process(), handle);
 }
-static int sys_stat(const char *path, vfs_stat_t *out) {
+static inline int sys_stat(const char *path, vfs_stat_t *out) {
     return vfs_stat(&running_process()->vfs_ctx, path, out);
 }
-static int sys_fstat(int handle, vfs_stat_t *out) {
+static inline int sys_fstat(int handle, vfs_stat_t *out) {
     open_file_t *f = proc_get_open_file(running_process(), handle);
     if (f == NULL) return ERR_BAD_FILE;
     return vfs_fstat(f, out);
 }
-static int sys_ioctl(int handle, uint32_t cmd, long arg) {
+static inline int sys_ioctl(int handle, uint32_t cmd, long arg) {
     open_file_t *f = proc_get_open_file(running_process(), handle);
     if (f == NULL) return ERR_BAD_FILE;
     return vfs_ioctl(f, cmd, arg);
 }
-static int sys_unlink(const char *path) {
+static inline int sys_unlink(const char *path) {
     return vfs_unlink(&running_process()->vfs_ctx, path);
 }
-static int sys_mkdir(const char *path) {
+static inline int sys_mkdir(const char *path) {
     return vfs_mkdir(&running_process()->vfs_ctx, path);
 }
-static int sys_rmdir(const char *path) {
+static inline int sys_rmdir(const char *path) {
     return vfs_rmdir(&running_process()->vfs_ctx, path);
 }
-static int sys_access(const char *path, int mode) {
+static inline int sys_access(const char *path, int mode) {
     return vfs_access(&running_process()->vfs_ctx, path, mode);
 }
-static int sys_dup(int fd) {
+static inline int sys_dup(int fd) {
     return proc_dup(running_process(), fd);    
 }
-static int sys_dup2(int fd1, int fd2) { 
+static inline int sys_dup2(int fd1, int fd2) { 
     return proc_dup2(running_process(), fd1, running_process(), fd2);
 }
-static int sys_pipe(int fds[]) {
+static inline int sys_pipe(int fds[]) {
     return proc_pipe(running_process(), fds);
 }
-static int sys_fork() {
+static inline int sys_fork() {
     return proc_fork(running_process());
 }
-static int sys_exec(char *path, char **argv, char **envp) {
+static inline int sys_exec(char *path, char **argv, char **envp) {
     return proc_execve(running_process(), path, argv, envp);
 }
-static int sys_spawn(char *path, char **argv, char **envp) {
+static inline int sys_spawn(char *path, char **argv, char **envp) {
     return proc_spawnve(running_process(), path, argv, envp);
 }
-static int sys_wait(int *exit_code) {
+static inline int sys_wait(int *exit_code) {
     return proc_wait(running_process(), exit_code);
 }
-static int sys_wait_pid(pid_t child_pid, int *exit_code, int mode) {
+static inline int sys_wait_pid(pid_t child_pid, int *exit_code, int mode) {
     return proc_waitpid(running_process(), child_pid, exit_code, mode);
 }
-static int sys_get_clocktime(clocktime_t *ct) {
+static inline int sys_get_clocktime(clocktime_t *ct) {
 
     // translate RTC info structure into libc structure
     real_time_clock_info_t rtc;
@@ -147,13 +140,40 @@ static int sys_get_clocktime(clocktime_t *ct) {
 
     return OK;
 }
-int sys_uptime(uint64_t *msecs) {
+static inline int sys_uptime(uint64_t *msecs) {
     *msecs = timer_get_uptime_msecs();
     return OK;
 }
-int sys_map_framebuffer(framebuffer_info_t *out_info, void **out_address) {
+static inline int sys_map_framebuffer(framebuffer_info_t *out_info, void **out_address) {
     error_t err = proc_map_framebuffer(running_process(), out_info, out_address);
     return err ? -1 : 0;
+}
+static inline int sys_ipc_send(pid_t target_pid, ipc_message_t *message_ptr) {
+    return (int)proc_send(running_process(), target_pid, message_ptr);
+}
+static inline int sys_ipc_receive(pid_t *sender_pid_ptr, ipc_message_t *message_ptr) {
+    return (int)proc_receive(running_process(), sender_pid_ptr, message_ptr);
+}
+static inline int sys_ipc_send_rcv(pid_t target_pid, ipc_message_t *message_ptr) {
+    return proc_send_receive(running_process(), target_pid, message_ptr);
+}
+static inline int sys_ipc_reply(pid_t target_pid, ipc_message_t *response_ptr) {
+    return proc_reply(running_process(), target_pid, response_ptr);
+}
+static inline int sys_shm_create(size_t page_count, uint32_t flags, shm_id_t *id_ptr) {
+    return proc_shm_create(running_process(), page_count, flags, id_ptr);
+}
+static inline int sys_shm_map(shm_id_t id, bool writable, uintptr_t *out_addr) {
+    return proc_shm_map(running_process(), id, writable, out_addr);
+}
+static inline int sys_shm_unmap(virt_addr_t addr) {
+    return proc_shm_unmap(running_process(), addr);
+}
+static inline int sys_shm_destroy(shm_id_t id) {
+    return proc_shm_destroy(running_process(), id);
+}
+static inline int sys_shm_info(shm_id_t id, shm_seg_info_t *info_ptr) {
+    return proc_shm_info(running_process(), id, info_ptr);
 }
 
 
@@ -303,6 +323,35 @@ void isr_syscall(interrupt_frame_t *frame) {
         case SYS_MAP_FRAMEBUFFER:
             return_value = sys_map_framebuffer((framebuffer_info_t *)arg1, (void **)arg2);
             break;
+
+        case SYS_IPC_SEND: 
+            return_value = sys_ipc_send((pid_t)arg1, (ipc_message_t *)arg2);
+            break;
+        case SYS_IPC_RECEIVE: 
+            return_value = sys_ipc_receive((pid_t *)arg1, (ipc_message_t *)arg2);
+            break;
+        case SYS_IPC_SEND_RCV: 
+            return_value = sys_ipc_send_rcv((pid_t)arg1, (ipc_message_t *)arg2);
+            break;
+        case SYS_IPC_REPLY: 
+            return_value = sys_ipc_reply((pid_t)arg1, (ipc_message_t *)arg2);
+            break;
+        case SYS_SHM_CREATE:  // args: page_count, flags, ptr to accept shm_id
+            return_value = sys_shm_create((size_t)arg1, (uint32_t)arg2, (shm_id_t *)arg3);
+            break;
+        case SYS_SHM_MAP:  // args: shm_id, flags (returns virt address)
+            return_value = sys_shm_map((shm_id_t)arg1, (bool)arg2, (uintptr_t *)arg3);
+            break;
+        case SYS_SHM_UNMAP:  // args: virt address
+            return_value = sys_shm_unmap((virt_addr_t)arg1);
+            break;
+        case SYS_SHM_DESTROY:  // args: shm_id
+            return_value = sys_shm_destroy((shm_id_t)arg1);
+            break;
+        case SYS_SHM_INFO:  // args: shm_id, ptr to accept shm_seg_info_t.
+            return_value = sys_shm_info((shm_id_t)arg1, (shm_seg_info_t *)arg2);
+            break;
+
         default:
             log_warn("Received syscall interrupt!");
             log_debug("  sysno = %d (eax)", arg0);

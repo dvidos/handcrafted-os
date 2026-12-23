@@ -42,6 +42,10 @@ int syscall(int sysno, int arg1, int arg2, int arg3, int arg4, int arg5);
 // yield, spawn and other non-posix
 #include "../include/hcos/misc.h"
 
+// shared memory structure
+#include "../include/hcos/shmem.h" // exported from libc
+#include "../include/kernel/shmem.h" // exported from kernel
+
 
 // For DIR and dirent structures
 #include "../include/dirent.h"
