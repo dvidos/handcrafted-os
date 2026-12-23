@@ -21,12 +21,32 @@ void initialize_process_lists() {
     memset((char *)&terminated_list, 0, sizeof(terminated_list));
 }
 
-
-
 process_t *running_process() {
     // at this point, we convert from volatile to normal pointer.
     // callers using the returned value are no longer expecting a volatile value
     return multitasking_enabled() ? (process_t *)running_proc : NULL;
+}
+
+process_t *find_process_by_pid(pid_t pid) {
+    if (running_proc != NULL && running_proc->pid == pid)
+        return (process_t *)running_proc;
+
+    // let's start with the blocked lists, hopefully receiver sleeps on receiving IPC
+    process_t *p = proclist_find_by_pid(&blocked_list, pid);
+    if (p) return p;
+
+    // now the read ready lists
+    for (int priority = 0; priority < PROCESS_PRIORITY_LEVELS; priority++) {
+        p = proclist_find_by_pid(&ready_lists[priority], pid);
+        if (p) return p;
+    }
+
+    // terminated is maybe a poor choice
+    p = proclist_find_by_pid(&terminated_list, pid);
+    if (p) return p;
+
+    // skipping terminated list
+    return NULL;
 }
 
 
@@ -86,4 +106,13 @@ void proclist_remove(proc_list_t *list, process_t *proc) {
         list->tail = trailing;
     proc->list_next = NULL;
 }
+
+process_t *proclist_find_by_pid(proc_list_t *list, pid_t pid) {
+    for (process_t *p = list->head; p != NULL; p = p->list_next) {
+        if (p->pid == pid)
+            return p;
+    }
+    return NULL;
+}
+
 

@@ -24,41 +24,37 @@ static inline void append_message_to_queue(process_t *proc, ipc_message_t *msg) 
 static inline void extract_message_from_queue(process_t *proc, ipc_message_t *msg) {
     ASSERT(!message_queue_is_empty(proc));
 
-    memcpy(&msg, &proc->ipc_messages[0], sizeof(ipc_message_t));
+    memcpy(msg, &proc->ipc_messages[0], sizeof(ipc_message_t));
     proc->ipc_messages_count--;
 
     // shift the rest up
-    memcpy(&proc->ipc_messages[0], &proc->ipc_messages[1], proc->ipc_messages_count * sizeof(ipc_message_t));
-}
-
-
-static process_t *find_proc_by_pid(pid_t pid) {
-    // proclist_find(pid) for all proc lists.
-    // but some time we'd need like a hash or tree of processes, to find it fast.
-    // maybe built into the process_t itself.
-
-    return NULL;
+    memmove(&proc->ipc_messages[0], &proc->ipc_messages[1], proc->ipc_messages_count * sizeof(ipc_message_t));
 }
 
 // ---------------------------------------------
 
-error_t proc_send(process_t *proc, pid_t target_pid, ipc_message_t *message) {
+error_t proc_send(process_t *sender, process_t *recipient, ipc_message_t *message) {
     // enqueue into target's message queue, block until they have space
-    ASSERT(proc != NULL);
-    ASSERT(target_pid > 0);
+    ASSERT(sender != NULL);
+    ASSERT(recipient != NULL);
+    ASSERT(message != NULL);
 
-    process_t *recipient = find_proc_by_pid(target_pid);
-    if (recipient == NULL)
-        return ERR_NOT_FOUND;
-
+    if (recipient->state == TERMINATED)
+        return ERR_TERMINATED;
+    message->sender = sender->pid;
+    
     while (true) {
         if (!message_queue_is_full(recipient)) {
             append_message_to_queue(recipient, message);
+
+            if (recipient->state == BLOCKED && recipient->block_reason == IPC_RECEIVE)
+                proc_unblock(recipient);
+
             return OK;
         }
         
         // sleep on the queue having space
-        proc_block(proc, IPC_WAIT_SEND, recipient);
+        proc_block(sender, IPC_WAIT_SEND, recipient);
     }
 }
 
@@ -71,6 +67,7 @@ error_t proc_receive(process_t *proc, pid_t *sender_pid, ipc_message_t *msg) {
     while (true) {
         if (!message_queue_is_empty(proc)) {
             extract_message_from_queue(proc, msg);
+            *sender_pid = msg->sender;
 
             // wake any possible senders waiting to send to us
             unblock_process_that(IPC_WAIT_SEND, proc);
@@ -82,60 +79,59 @@ error_t proc_receive(process_t *proc, pid_t *sender_pid, ipc_message_t *msg) {
     }
 }
 
-error_t proc_send_receive(process_t *proc, pid_t target_pid, ipc_message_t *message) {
+error_t proc_send_receive(process_t *sender, process_t *recipient, ipc_message_t *message) {
     // in one syscall, send a message, sleep on reply, extract reply
     // callee assumed to use reply()
     // wake up from reply, return to caller
 
-    ASSERT(proc != NULL);
-    ASSERT(target_pid > 0);
+    ASSERT(sender != NULL);
+    ASSERT(recipient != NULL);
     ASSERT(message != NULL);
 
-    process_t *recipient = find_proc_by_pid(target_pid);
-    if (recipient == NULL)
-        return ERR_NOT_FOUND;
-
+    if (recipient->state == TERMINATED)
+        return ERR_TERMINATED;
+    
     // first send the message
     while (true) {
         if (!message_queue_is_full(recipient)) {
             append_message_to_queue(recipient, message);
+
+            if (recipient->state == BLOCKED && recipient->block_reason == IPC_RECEIVE)
+                proc_unblock(recipient);
+
             break;
         }
 
         // sleep on the queue having space
-        proc_block(proc, IPC_WAIT_SEND, recipient);
+        proc_block(sender, IPC_WAIT_SEND, recipient);
     }
 
     // set message place holder and wait for reply
-    proc->ipc_message_reply_ptr = message;
-    proc_block(proc, IPC_WAIT_REPLY, recipient);
-    proc->ipc_message_reply_ptr = NULL;
+    sender->ipc_message_reply_ptr = message;
+    proc_block(sender, IPC_WAIT_REPLY, recipient);
+    sender->ipc_message_reply_ptr = NULL;
     return OK;
 }
 
-error_t proc_reply(process_t *proc, pid_t target_pid, ipc_message_t *response) {
+error_t proc_reply(process_t *sender, process_t *recipient, ipc_message_t *response) {
     // works on send_receive() calls, allows server to immediately answer to sender, without send()
     // if the sender is not ready, an error is returned to the server
 
-    ASSERT(proc != NULL);
-    ASSERT(target_pid > 0);
+    ASSERT(sender != NULL);
+    ASSERT(recipient != NULL);
     ASSERT(response != NULL);
-
-    process_t *recipient = find_proc_by_pid(target_pid);
-    if (recipient == NULL)
-        return ERR_NOT_FOUND;
 
     bool waiting_reply_from_us = 
         recipient->state == BLOCKED && 
         recipient->block_reason == IPC_WAIT_REPLY && 
-        recipient->block_channel == proc &&
+        recipient->block_channel == sender &&
         recipient->ipc_message_reply_ptr != NULL;
     if (!waiting_reply_from_us)
         return ERR_RECIPIENT_NOT_READY;
 
     memcpy(recipient->ipc_message_reply_ptr, response, sizeof(ipc_message_t));
-    unblock_process_that(IPC_WAIT_REPLY, proc);
-    proc_yield(proc);
+    unblock_process_that(IPC_WAIT_REPLY, sender);
+    proc_yield(sender);
 
     return OK;
 }

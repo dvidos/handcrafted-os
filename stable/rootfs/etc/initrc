@@ -1,7 +1,7 @@
 # commands executed by init, at system boot
 # each line is a command, optionally prefixed by:
 # execution:
-# - wait: runs the command, waits for exit
+# - wait: runs the command, waits for its exit before continuing
 # - once: runs the command, fire and forget (services)
 # - repeat: runs the command and, if/when it exists, runs it again
 # environment
@@ -17,6 +17,7 @@
 text    wait    /bin/echo Running shell
 text    repeat  /bin/sash -a -p "sash $ "
 
-gui     wait    /bin/echo Starting graphics environment
-gui     repeat  /bin/gserver
+# gui     wait    /bin/echo Starting graphics environment
+gui     once    /bin/gserver
+gui     once    /bin/gdemo
 

@@ -96,25 +96,25 @@ void register_as_graphics_server() {
 }
 
 void consume_and_serve_requests() {
-    int err;
     uint32_t sender_pid;
     ipc_message_t msg;
+    int err;
 
-    syslog_info("Starting to consume IPC requests");
     while (true) {
+        syslog_info("Waiting for IPC message");
         err = ipc_receive(&sender_pid, &msg);
         if (err) {
             syslog_warn("Error %d waiting for IPC message, retrying", err);
             continue;
         }
+
         syslog_info("Got message from pid %u: sender=%u, type=%u", sender_pid, msg.sender, msg.type);
         // should reply...
-        if (msg.type == 222) {
-            msg.type = 333;
-            err = ipc_reply(sender_pid, &msg);
-            if (err)
-                syslog_warn("Error %d replying to IPC message", err);
-        }
+        msg.type = 333;
+        syslog_warn("Sending message to pid=%d", sender_pid);
+        err = ipc_send(sender_pid, &msg);
+        if (err)
+            syslog_warn("Error %d replying to IPC message", err);
     }
 }
 

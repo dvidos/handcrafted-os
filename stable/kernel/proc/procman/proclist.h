@@ -34,6 +34,7 @@ extern proc_list_t blocked_list;
 
 // get pointer to the currently running process
 process_t *running_process();
+process_t *find_process_by_pid(pid_t pid);
 
 void initialize_process_lists();
 
@@ -49,7 +50,8 @@ process_t *proclist_dequeue(proc_list_t *list);
 // remove an element from the list. O(n)
 void proclist_remove(proc_list_t *list, process_t *proc);
 
-
+// find a process by pid
+process_t *proclist_find_by_pid(proc_list_t *list, pid_t pid);
 
 
 #endif

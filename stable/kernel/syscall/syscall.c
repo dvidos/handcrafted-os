@@ -4,6 +4,7 @@
 #include "../drivers/clock.h"
 #include "../drivers/timer.h"
 #include "../proc/process/process.h"
+#include "../proc/procman/proclist.h"
 #include "../klib/string.h"
 #include "../services/svc_registry.h"
 
@@ -175,16 +176,25 @@ static inline int sys_svc_stat(service_id_t id, svc_info_t *out) {
     return err ? -1 : 0;
 }
 static inline int sys_ipc_send(pid_t target_pid, ipc_message_t *message_ptr) {
-    return (int)proc_send(running_process(), target_pid, message_ptr);
+    process_t *recipient = find_process_by_pid(target_pid);
+    if (recipient == NULL)
+        return -404;
+    return (int)proc_send(running_process(), recipient, message_ptr);
 }
 static inline int sys_ipc_receive(pid_t *sender_pid_ptr, ipc_message_t *message_ptr) {
     return (int)proc_receive(running_process(), sender_pid_ptr, message_ptr);
 }
 static inline int sys_ipc_send_rcv(pid_t target_pid, ipc_message_t *message_ptr) {
-    return proc_send_receive(running_process(), target_pid, message_ptr);
+    process_t *recipient = find_process_by_pid(target_pid);
+    if (recipient == NULL)
+        return -404;
+    return proc_send_receive(running_process(), recipient, message_ptr);
 }
 static inline int sys_ipc_reply(pid_t target_pid, ipc_message_t *response_ptr) {
-    return proc_reply(running_process(), target_pid, response_ptr);
+    process_t *recipient = find_process_by_pid(target_pid);
+    if (recipient == NULL)
+        return -404;
+    return proc_reply(running_process(), recipient, response_ptr);
 }
 static inline int sys_shm_create(size_t page_count, uint32_t flags, shm_id_t *id_ptr) {
     return proc_shm_create(running_process(), page_count, flags, id_ptr);
@@ -229,10 +239,8 @@ void isr_syscall(interrupt_frame_t *frame) {
             return_value = arg1;
             break;
         case SYS_ADD_TEST:
-            return_value = arg1 + arg2 + arg3 +
-                arg4 + arg5;
+            return_value = arg1 + arg2 + arg3 + arg4 + arg5;
             break;
-
         case SYS_LOG_ENTRY:
             sys_log_entry(running_process(), arg1, (uint8_t *)arg2);
             break;
@@ -349,14 +357,18 @@ void isr_syscall(interrupt_frame_t *frame) {
         case SYS_MAP_FRAMEBUFFER:
             return_value = sys_map_framebuffer((framebuffer_info_t *)arg1, (void **)arg2);
             break;
-
         case SYS_SVC_REGISTER:
+            return_value = sys_svc_register_as(arg1);
+            break;
         case SYS_SVC_UNREGISTER:
+            return_value = sys_svc_unregister(arg1);
+            break;
         case SYS_SVC_LOOKUP:
+            return_value = sys_svc_lookup(arg1, (uint32_t *)arg2);
+            break;
         case SYS_SVC_INFO:
-
-
-
+            return_value = sys_svc_stat(arg1, (svc_info_t *)arg2);
+            break;
         case SYS_IPC_SEND: 
             return_value = sys_ipc_send((pid_t)arg1, (ipc_message_t *)arg2);
             break;
@@ -400,6 +412,12 @@ void isr_syscall(interrupt_frame_t *frame) {
         log_critical("Syscall garbled stack detected! Stack dump follows, from guard downwards");
         log_debug_hex((void *)&stack_guard, 16 * 16, (uint32_t)&stack_guard);
     }
+    if (return_value < 0)
+        log_warn("proc %s (pid %d) -> syscall(%d, %d, %d, %d, %d, %d) returning %d", 
+            running_proc == NULL ? "" : running_proc->name,
+            running_proc == NULL ? -1 : (int)running_proc->pid,
+            arg0, arg1, arg2, arg3, arg4, arg5, return_value
+        );
 
     // both positive and negative values tested and supported
     frame->eax = return_value;
