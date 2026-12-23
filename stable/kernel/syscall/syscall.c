@@ -5,9 +5,11 @@
 #include "../drivers/timer.h"
 #include "../proc/process/process.h"
 #include "../klib/string.h"
+#include "../services/svc_registry.h"
 
 #include "../include/uapi/syscall.h"
 #include "../include/uapi/time.h"
+#include "../include/uapi/svc_reg.h"
 
 MODULE("SYSCALL", LOG_LEVEL_WARN);
 
@@ -146,6 +148,30 @@ static inline int sys_uptime(uint64_t *msecs) {
 }
 static inline int sys_map_framebuffer(framebuffer_info_t *out_info, void **out_address) {
     error_t err = proc_map_framebuffer(running_process(), out_info, out_address);
+    return err ? -1 : 0;
+}
+static inline int sys_svc_register_as(service_id_t id) {
+    pid_t caller_pid = running_process() == NULL ? 0 : running_process()->pid;
+    error_t err = svc_register(id, caller_pid, 0);
+    return err ? -1 : 0;
+}
+static inline int sys_svc_unregister(service_id_t id) {
+    pid_t caller_pid = running_process() == NULL ? 0 : running_process()->pid;
+    error_t err = svc_unregister(id, caller_pid);
+    return err ? -1 : 0;
+}
+
+static inline int sys_svc_lookup(service_id_t id, uint32_t *out_pid) {
+    pid_t registered_pid = 0;
+    uint32_t registered_gen = 0;
+    error_t err = svc_lookup(id, &registered_pid, &registered_gen);
+    if (err)
+        return -1;
+    *out_pid = registered_pid;
+    return 0;
+}
+static inline int sys_svc_stat(service_id_t id, svc_info_t *out) {
+    error_t err = svc_stat(id, out);
     return err ? -1 : 0;
 }
 static inline int sys_ipc_send(pid_t target_pid, ipc_message_t *message_ptr) {
@@ -323,6 +349,13 @@ void isr_syscall(interrupt_frame_t *frame) {
         case SYS_MAP_FRAMEBUFFER:
             return_value = sys_map_framebuffer((framebuffer_info_t *)arg1, (void **)arg2);
             break;
+
+        case SYS_SVC_REGISTER:
+        case SYS_SVC_UNREGISTER:
+        case SYS_SVC_LOOKUP:
+        case SYS_SVC_INFO:
+
+
 
         case SYS_IPC_SEND: 
             return_value = sys_ipc_send((pid_t)arg1, (ipc_message_t *)arg2);

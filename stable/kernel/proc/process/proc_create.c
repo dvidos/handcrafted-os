@@ -910,8 +910,9 @@ void proc_destroy(process_t *proc) {
     destroy_user_stack(proc);
     destroy_kernel_stack(proc);
     destroy_filesystem_stuff(proc);
-    proc_mmap_on_proc_exit(proc);
+    proc_mmap_on_proc_exit(proc); // cleanup owned shared memory segments
     dyntable_cleanup(&proc->memory.mmap_infos);
+    // TODO: call svc_process_exited() in case a server crashed
 
 
     // after this we cannot access things in the process namespace

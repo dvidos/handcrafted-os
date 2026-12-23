@@ -10,6 +10,8 @@
 #include <sys/wait.h>
 #include <gfx/gfx.h>
 #include <gui/gui.h>
+#include <hcos/svc_registry.h>
+#include <hcos/ipc.h>
 
 // ----------------------------------------------------------------
 
@@ -55,19 +57,9 @@ void present_buffer_on_screen(struct fb *fb) {
     memcpy(fb->addr, fb->buffer, fb->buffer_size);
 }
 
+// ---------------------------------------------------------
 
-
-
-
-
-
-int main(int argc, char *argv[]) {
-    syslog_info("gserver running...");
-
-    int gfv = gfx_version();
-    int guv = gui_version();
-    syslog_info("gfx version: %d, gui version: %d", gfv, guv);
-
+int draw_colorful_background() {
     struct fb fb;
     initialize_framebuffer_values(&fb);
 
@@ -92,7 +84,50 @@ int main(int argc, char *argv[]) {
     }
 
     present_buffer_on_screen(&fb);
+}
 
-    for (;;) yield();
+void register_as_graphics_server() {
+    syslog_info("Registering as graphics server, my pid is %d", getpid());
+    int err = svc_register_as(SVC_GSERVER);
+    if (err) {
+        syslog_error("Error %d registering as graphics server", err);
+        sleep(10);
+    }
+}
+
+void consume_and_serve_requests() {
+    int err;
+    uint32_t sender_pid;
+    ipc_message_t msg;
+
+    syslog_info("Starting to consume IPC requests");
+    while (true) {
+        err = ipc_receive(&sender_pid, &msg);
+        if (err) {
+            syslog_warn("Error %d waiting for IPC message, retrying", err);
+            continue;
+        }
+        syslog_info("Got message from pid %u: sender=%u, type=%u", sender_pid, msg.sender, msg.type);
+        // should reply...
+        if (msg.type == 222) {
+            msg.type = 333;
+            err = ipc_reply(sender_pid, &msg);
+            if (err)
+                syslog_warn("Error %d replying to IPC message", err);
+        }
+    }
+}
+
+int main(int argc, char *argv[]) {
+    syslog_info("gserver running...");
+
+    int gfv = gfx_version();
+    int guv = gui_version();
+    syslog_info("gfx version: %d, gui version: %d", gfv, guv);
+
+    draw_colorful_background();
+    register_as_graphics_server();
+    consume_and_serve_requests();
+
     return 0;
 }

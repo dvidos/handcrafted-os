@@ -5,7 +5,7 @@
 #include "../../utils/assert.h"
 #include "../../klib/string.h"
 
-MODULE("PG_ALLOC", LOG_LEVEL_INFO);
+MODULE("PG_ALLOC", LOG_LEVEL_WARN);
 
 
 typedef struct page_allocator_data {
@@ -210,7 +210,7 @@ static error_t page_allocator_release(page_allocator_t *self, phys_addr_t addr, 
             return ERR_INVALID_ARG;
         }
         if (*ptr == COUNTER_FREE) {
-            log_error("Asked to release a memory with an already free page, addr=0x%x, num_pages=%u", addr, num_pages);
+            log_warn("Asked to release a memory with an already free page, addr=0x%x, num_pages=%u", addr, num_pages);
             return ERR_INVALID_ARG;
         }
 

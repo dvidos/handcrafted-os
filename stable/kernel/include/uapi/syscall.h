@@ -70,21 +70,27 @@
 #define SYS_GET_UPTIME       80   // returns msecs since boot
 #define SYS_GET_CLOCK        81   // arg1 = dtime pointer
 
+// service registry (graphics, printing, audio etc)
+#define SYS_SVC_REGISTER     91  // args: service_id  (pid inferred)
+#define SYS_SVC_UNREGISTER   92  // args: service_id
+#define SYS_SVC_LOOKUP       93  // args: service_id, pid_ptr
+#define SYS_SVC_INFO         94  // args: service_id, svc_info ptr
+
 // framebuffer / graphics
-#define SYS_MAP_FRAMEBUFFER   91   // args: framebuffer_info_t *out_info, void **out_virt_addr
+#define SYS_MAP_FRAMEBUFFER   100   // args: framebuffer_info_t *out_info, void **out_virt_addr
 
 // interprocess comms (minix style)
-#define SYS_IPC_SEND        101
-#define SYS_IPC_RECEIVE     102
-#define SYS_IPC_SEND_RCV    103
-#define SYS_IPC_REPLY       104
+#define SYS_IPC_SEND          101 // args: target_pid, message_ptr
+#define SYS_IPC_RECEIVE       102 // args: sender_pid_ptr, message_ptr
+#define SYS_IPC_SEND_RCV      103 // args: target_pid, message_ptr
+#define SYS_IPC_REPLY         104 // args: target_pid, message_ptr
 
-// shared memory
-#define SYS_SHM_CREATE      105 // args: page_count, flags, ptr to accept shm_id
-#define SYS_SHM_MAP         106 // args: shm_id, flags (returns virt address)
-#define SYS_SHM_UNMAP       107 // args: virt address
-#define SYS_SHM_DESTROY     108 // args: shm_id
-#define SYS_SHM_INFO        109 // args: shm_id, ptr to accept shm_seg_info_t.
+// shared memory + framebuffer
+#define SYS_SHM_CREATE        111 // args: page_count, flags, ptr to accept shm_id
+#define SYS_SHM_MAP           112 // args: shm_id, flags (returns virt address)
+#define SYS_SHM_UNMAP         113 // args: virt address
+#define SYS_SHM_DESTROY       114 // args: shm_id
+#define SYS_SHM_INFO          115 // args: shm_id, ptr to accept shm_seg_info_t.
 
 
 

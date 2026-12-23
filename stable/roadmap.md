@@ -31,6 +31,8 @@
   * Create a parsing.c for parsing text (lines, tokens, line comments etc)
   * Create a list.c for dynamic ArrayLists
   * Maybe add cmd line arguments options to /bin/init, so we can tell it to stop or restart something?
+* Fix the error (improve the proc <--> vmm integration)
+  * `1.443 PG_ALLOC  page_allocator.c:213 WARN   Asked to release a memory with an already free page, addr=0x2bf9000, num_pages=1`
 
 
 

@@ -6,7 +6,7 @@ MODULE("PROC_FORK", LOG_LEVEL_INFO);
 
 // clone, return child's PID on parent, zero on child.
 int proc_fork(process_t *proc) {
-    log_trace("proc_fork(proc=%p [pid=%d])", proc, proc == NULL ? -1 : proc->pid);
+    log_trace("proc_fork(proc=%p [pid=%d])", proc, proc == NULL ? -1 : (int)proc->pid);
 
     log_debug_fmt(proc_log_formatter, "parent:", proc);
     

@@ -35,7 +35,7 @@ typedef          long  int off_t;       // signed offset
 typedef unsigned short int mode_t;      // file mode (dir/file), permissions etc
 typedef unsigned long  int uid_t;       // user id
 typedef unsigned long  int gid_t;       // group id
-typedef          long  int pid_t;       // prod id. Signed allows for special in wait() etc
+typedef unsigned long  int pid_t;       // prod id. Signed allows for special in wait() etc
 typedef          long  int tid_t;       // thread id. (tid=pid for main thread)
 
 // find member offset. GCC has "__builtin_offsetof(type, member)", others do not.

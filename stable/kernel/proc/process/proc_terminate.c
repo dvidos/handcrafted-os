@@ -37,7 +37,7 @@ static void reparent_children(process_t *source, process_t *dest) {
 
 // a task can ask to be terminated
 void proc_exit(process_t *proc, int exit_code) {
-    log_trace("proc_exit(proc=%p [pid=%d], exit_code=%d)", proc, proc == NULL ? -1 : proc->pid, exit_code);
+    log_trace("proc_exit(proc=%p [pid=%d], exit_code=%d)", proc, proc == NULL ? -1 : (int)proc->pid, exit_code);
 
     // if this process has children (terminated or running), these will be reparented to pid=1, /bin/init
     ASSERT(reparenting_proc != NULL);

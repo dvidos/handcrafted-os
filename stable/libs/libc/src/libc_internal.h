@@ -31,26 +31,28 @@
 #include "../include/unistd.h"
 #include "../include/utime.h"
 
-// syscall numbers
-#include "../../../kernel/include/uapi/syscall.h"
+#include <kernel/syscall.h>  // exported from kernel
 int syscall(int sysno, int arg1, int arg2, int arg3, int arg4, int arg5);
 
 // syslog macros and stuff
 #include "../include/hcos/syslog.h"
 
-
 // yield, spawn and other non-posix
 #include "../include/hcos/misc.h"
 
 // shared memory structure
-#include "../include/hcos/shmem.h" // exported from libc
-#include "../include/kernel/shmem.h" // exported from kernel
+#include "../include/hcos/shmem.h"
 
+// service registry
+#include "../include/hcos/svc_registry.h"
+
+// IPC
+#include "../include/hcos/ipc.h"
 
 // For DIR and dirent structures
 #include "../include/dirent.h"
-#include "../include/kernel/vfs_dirent.h"
-#include "../include/kernel/vfs_stat.h"
+#include <kernel/vfs_dirent.h>
+#include <kernel/vfs_stat.h>
 
 typedef struct _IO_FILE {
     int fd;             // The underlying kernel file descriptor

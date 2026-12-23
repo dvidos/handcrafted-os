@@ -145,7 +145,7 @@ void proc_log_formatter(log_write_stream_t *stream, va_list args) {
         proc->block_reason, str_block_reason(proc->block_reason)
     );
 
-    stream->printf(stream, "- Lineage: this=%d parent=%d", proc->pid, proc->parent == NULL ? -1 : proc->parent->pid);
+    stream->printf(stream, "- Lineage: this=%d parent=%d", proc->pid, proc->parent == NULL ? -1 : (int)proc->parent->pid);
     for (process_t *child = proc->children_list; child != NULL; child = child->next_child) {
         stream->printf(stream, "           child=%d", child->pid);
         ASSERT(child->parent == proc);

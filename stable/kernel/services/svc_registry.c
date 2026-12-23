@@ -1,4 +1,4 @@
-#include "svc.h"
+#include "svc_registry.h"
 #include "../utils/mutex.h"
 #include "../klib/string.h"
 
@@ -11,7 +11,7 @@ static struct svc_info registry[MAX_SERVICES];
 
 // --------------------------------------
 
-static int find_svc(svc_id_t sid) {
+static int find_svc(service_id_t sid) {
     for (int i = 0; i < MAX_SERVICES; i++) {
         if (registry[i].sid == sid)
             return i;
@@ -27,7 +27,7 @@ static int find_empty_service_slot() {
     return -1;
 }
 
-static void set_service_slot(int slot_id, svc_id_t sid, pid_t pid, uint32_t flags) {
+static void set_service_slot(int slot_id, service_id_t sid, pid_t pid, uint32_t flags) {
     registry[slot_id].sid = sid;
     registry[slot_id].pid = pid;
     registry[slot_id].generation = 1;
@@ -40,7 +40,7 @@ static void clear_service_slot(int slot_id) {
 
 // --------------------------------------
 
-error_t svc_register(svc_id_t sid, pid_t pid, uint32_t flags) {
+error_t svc_register(service_id_t sid, pid_t pid, uint32_t flags) {
     error_t err = OK;
     mutex_acquire(&services_lock);
 
@@ -73,13 +73,19 @@ exit:
     return err;
 }
 
-error_t svc_unregister(svc_id_t sid) {
+error_t svc_unregister(service_id_t sid, pid_t caller) {
     error_t err = OK;
     mutex_acquire(&services_lock);
 
     int slot = find_svc(sid);
     if (slot == -1) {
         err = ERR_NOT_FOUND;
+        goto exit;
+    }
+
+    // allow only caller to unregister
+    if (registry[slot].pid != caller) {
+        err = ERR_NOT_PERMITTED;
         goto exit;
     }
 
@@ -90,7 +96,7 @@ exit:
     return err;
 }
 
-error_t svc_lookup(svc_id_t sid, pid_t *out_pid, uint32_t *out_gen) {
+error_t svc_lookup(service_id_t sid, pid_t *out_pid, uint32_t *out_gen) {
     int slot = find_svc(sid);
     if (slot == -1)
         return ERR_NOT_FOUND;
@@ -101,12 +107,12 @@ error_t svc_lookup(svc_id_t sid, pid_t *out_pid, uint32_t *out_gen) {
     return OK;
 }
 
-error_t svc_stat(svc_id_t sid, struct svc_info *out) {
+error_t svc_stat(service_id_t sid, svc_info_t *out) {
     int slot = find_svc(sid);
     if (slot == -1)
         return ERR_NOT_FOUND;
 
-    memcpy(out, &registry[slot], sizeof(struct svc_info));
+    memcpy(out, &registry[slot], sizeof(svc_info_t));
 
     return OK;
 }

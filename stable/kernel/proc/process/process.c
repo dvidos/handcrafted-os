@@ -87,7 +87,7 @@ void initialize_proc(process_dependencies_t pd) {
 
 // starts a process, by putting it on the ready list.
 void proc_start(process_t *process) {
-    log_trace("proc_start(process=%p [pid=%d])", process, process == NULL ? -1 : process->pid);
+    log_trace("proc_start(process=%p [pid=%d])", process, process == NULL ? -1 : (int)process->pid);
 
     // if we have not started multitasking yet... not much
     if (!multitasking_enabled()) {
@@ -191,7 +191,7 @@ process_t *proc_find_child(process_t *parent, pid_t child_pid) {
 
 // voluntarily give up the CPU to another task
 void proc_yield(process_t *proc) {
-    log_trace("proc_yield(proc=%p [pid=%d])", proc, proc == NULL ? -1 : proc->pid);
+    log_trace("proc_yield(proc=%p [pid=%d])", proc, proc == NULL ? -1 : (int)proc->pid);
     if (proc == running_proc) {
         schedule_another_process();
     }

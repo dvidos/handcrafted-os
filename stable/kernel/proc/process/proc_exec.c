@@ -10,7 +10,7 @@ extern void force_jump_to_user_proc(interrupt_frame_t *iframe);
 
 // replace this process with the executable passed in.
 int proc_execve(process_t *proc, const char *path, char *argv[], char *envp[]) {
-    log_trace("proc_execve(proc=%p [pid=%d], path='%s', argv=%p, envp=%p)", proc, proc == NULL ? -1 : proc->pid, path, argv, envp);
+    log_trace("proc_execve(proc=%p [pid=%d], path='%s', argv=%p, envp=%p)", proc, proc == NULL ? -1 : (int)proc->pid, path, argv, envp);
     for (int i = 0; argv && argv[i]; i++) log_trace("    argv[%d] = \"%s\";", i, argv[i]);
     for (int i = 0; envp && envp[i]; i++) log_trace("    envp[%d] = \"%s\";", i, envp[i]);
     
