@@ -196,8 +196,8 @@ static inline int sys_ipc_reply(pid_t target_pid, ipc_message_t *response_ptr) {
         return -404;
     return proc_reply(running_process(), recipient, response_ptr);
 }
-static inline int sys_shm_create(size_t page_count, uint32_t flags, shm_id_t *id_ptr) {
-    return proc_shm_create(running_process(), page_count, flags, id_ptr);
+static inline int sys_shm_create(size_t bytes, uint32_t flags, shm_id_t *id_ptr) {
+    return proc_shm_create(running_process(), bytes, flags, id_ptr);
 }
 static inline int sys_shm_map(shm_id_t id, uint32_t flags, uintptr_t *out_addr) {
     return proc_shm_map(running_process(), id, flags, out_addr);
@@ -381,7 +381,7 @@ void isr_syscall(interrupt_frame_t *frame) {
         case SYS_IPC_REPLY: 
             return_value = sys_ipc_reply((pid_t)arg1, (ipc_message_t *)arg2);
             break;
-        case SYS_SHM_CREATE:  // args: page_count, flags, ptr to accept shm_id
+        case SYS_SHM_CREATE:  // args: bytes, flags, ptr to accept shm_id
             return_value = sys_shm_create((size_t)arg1, (uint32_t)arg2, (shm_id_t *)arg3);
             break;
         case SYS_SHM_MAP:  // args: shm_id, flags (returns virt address)

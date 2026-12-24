@@ -101,7 +101,7 @@ void show_shared_buffer(uint32_t mid) {
     syslog_info("Mapping shm %d to see what will happen!", mid);
     uint8_t *addr = shm_map(mid, SHM_FLAGS_READ);
     syslog_info("Mapped at address 0x%x", addr);
-    syslog_hex_debug(addr, 64, addr);
+    //syslog_hex_debug(addr, 64, addr);
     for (int y = 0; y < 256; y++) {
         memcpy(&fb.buffer[  (y+100)*fb.pitch + 200 ], &addr[y*256], 256);
     }

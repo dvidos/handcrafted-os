@@ -52,12 +52,13 @@ static error_t find_virtual_address_for_mapping(process_t *proc, size_t page_cou
 // -----------------------------------------------------------------------
 
 
-error_t proc_shm_create(process_t *proc, size_t page_count, uint32_t flags, shm_id_t *out_id) {
+error_t proc_shm_create(process_t *proc, size_t bytes, uint32_t flags, shm_id_t *out_id) {
     ASSERT(proc != NULL);
 
-    if (page_count == 0 || out_id == NULL)
+    if (bytes == 0 || out_id == NULL)
         return ERR_INVALID_ARG;
-    
+
+    size_t page_count = round_up_4k(bytes) / PAGE_SIZE;
     return proc_deps.shared_mem->create(proc_deps.shared_mem, page_count, flags, proc->pid, out_id);
 }
 

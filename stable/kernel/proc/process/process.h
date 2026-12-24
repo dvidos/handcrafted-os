@@ -249,7 +249,7 @@ error_t proc_reply(process_t *sender, process_t *recipient, ipc_message_t *respo
 
 
 // shared memory
-error_t proc_shm_create(process_t *proc, size_t page_count, uint32_t flags, shm_id_t *out_id);
+error_t proc_shm_create(process_t *proc, size_t bytes, uint32_t flags, shm_id_t *out_id);
 error_t proc_shm_map(process_t *proc, shm_id_t id, uint32_t flags, virt_addr_t *out_addr);
 error_t proc_shm_unmap(process_t *proc, virt_addr_t addr);
 error_t proc_shm_destroy(process_t *proc, shm_id_t id);

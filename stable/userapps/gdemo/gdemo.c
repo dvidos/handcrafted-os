@@ -65,9 +65,9 @@ int main(int argc, char *argv[]) {
 
 
     syslog_info("gdemo getting shared memory...");
-    size_t mem_size = 64 * 1024;
+    size_t mem_size = 256 * 256 * 4;
     uint32_t mid;
-    err = shm_create(mem_size / 4096, 0, &mid);
+    err = shm_create(mem_size, SHM_FLAGS_WRITABLE, &mid);
     chk(err, "creating shared memory");
     syslog_info("Gotten shmid of %d", mid);
 
@@ -80,7 +80,7 @@ int main(int argc, char *argv[]) {
         addr[i++] = (i & 0xFF) >> 1;
         addr[i++] = (i & 0xFF) >> 2;
     }
-    syslog_hex_debug(addr, 64, addr);
+    //syslog_hex_debug(addr, 64, addr);
 
     syslog_info("Sending to gserver");
     request.msg = 666; // assume this means "My buffer is ready"

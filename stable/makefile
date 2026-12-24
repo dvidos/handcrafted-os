@@ -107,6 +107,5 @@ clean: config.inc.mk
 	make -C stage1   clean
 	make -C stage2   clean
 	make -C kernel   clean
-	rm -rf ./build/*
-	rmdir ./build
+	rm -rf ./build
 	rm -f config.inc.mk config.inc.h config.inc.sh os.img
