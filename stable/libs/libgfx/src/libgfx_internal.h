@@ -1,20 +1,15 @@
-#ifndef _LIBGFX_INTERNAL_H
-#define _LIBGFX_INTERNAL_H
-
-
-// from libc?
-#include "../../libc/include/stdint.h"
-
+#pragma once
 #include "../include/color.h"
-#include "../include/geometry.h"
-#include "../include/gbuffer.h"
 
 
+static inline void span_fill32(void *addr, Color value, uint32_t word_count) {
+    Color *p = addr;
+    while (word_count-- > 0) *p++ = value;
+}
 
+static inline void span_copy32(void *target, void *source, uint32_t word_count) {
+    Color *t = target; Color *s = source;
+    while (word_count-- > 0) *t++ = *s++;
+}
 
-
-
-
-
-
-#endif // _LIBGFX_INTERNAL_H
+void span_blend32(void *target, void *source, uint32_t word_count);

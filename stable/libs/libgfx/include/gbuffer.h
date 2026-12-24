@@ -11,7 +11,9 @@ enum GBufferType {
     GBT_HEAP,
     GBT_SHM_OWNED,
     GBT_SHM_BORROWED,
-    GBT_SUBVIEW
+    GBT_SUBVIEW,
+    GBT_EXTERNAL
+
 };
 
 struct GBuffer {
@@ -30,6 +32,7 @@ GBuffer *create_gbuffer_in_heap(int width, int height);
 GBuffer *create_gbuffer_for_sharing(int width, int height);
 GBuffer *create_gbuffer_from_shmem(uint32_t shm_id, int width, int height, int stride);
 GBuffer *create_gbuffer_subview(GBuffer *parent, int x, int y, int width, int height);
+GBuffer *create_gbuffer_using_external_mem(int width, int height, void *buffer, size_t buffer_size);
 
 // for simplicity and speed, we don't export a vtable, but functions
 void gbuffer_destroy(GBuffer *gb);

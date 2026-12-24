@@ -1,11 +1,11 @@
-#include "gbuffer.h"
+#include "../include/gbuffer.h"
 #include <stdlib.h>
 #include <string.h>
 #include <hcos/shmem.h>
 
 
 
-GBuffer *create_gbuffer_in_heap(int width, int height) {
+GBuffer * create_gbuffer_in_heap(int width, int height) {
     if (width <= 0 || height <= 0)
         return NULL;
     
@@ -105,6 +105,27 @@ GBuffer *create_gbuffer_subview(GBuffer *parent, int x, int y, int width, int he
     return b;
 }
 
+GBuffer *create_gbuffer_using_external_mem(int width, int height, void *buffer, size_t buffer_size) {
+    if (width <= 0 || height <= 0)
+        return NULL;
+    size_t bytes_needed = width * height * BYTES_PER_PIXEL;
+    if (buffer_size < bytes_needed)
+        return NULL;
+
+    GBuffer *b = malloc(sizeof(GBuffer));
+    if (b == NULL) return NULL;
+
+    memset(b, 0, sizeof(GBuffer));
+    b->type = GBT_SUBVIEW;
+    b->width = width;
+    b->height = height;
+    b->pixels = (uint8_t *)buffer;
+    b->size_bytes = bytes_needed;
+    b->stride = width * BYTES_PER_PIXEL;
+
+    return b;
+}
+
 // for simplicity and speed, we don't export a vtable, but functions
 void gbuffer_destroy(GBuffer *gb) {
     if (gb == NULL)
@@ -134,6 +155,8 @@ void gbuffer_destroy(GBuffer *gb) {
 
     } else if (gb->type == GBT_SUBVIEW) {
         // nothing on the buffer, actually
+    } else if (gb->type == GBT_EXTERNAL) {
+        // nothing either
     }
 
     free(gb);

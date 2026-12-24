@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include <gfx/gfx.h>
+#include <gfx/gdrawing.h>
 #include <gui/gui.h>
 #include <hcos/svc_registry.h>
 #include <hcos/ipc.h>
@@ -74,7 +74,8 @@ int main(int argc, char *argv[]) {
     uint8_t *addr = shm_map(mid, SHM_FLAGS_WRITABLE);
     syslog_info("Sh mem mapped to address 0x%x", addr);
 
-    for (unsigned i = 0; i < mem_size;) {
+    unsigned i = 0;
+    while (i < mem_size) {
         addr[i++] = 0xFF;
         addr[i++] = (i & 0xFF);
         addr[i++] = (i & 0xFF) >> 1;
@@ -87,6 +88,29 @@ int main(int argc, char *argv[]) {
     request.args.nums.n1 = mid;
     err = ipc_send(gserver_pid, &request);
     chk(err, "sending buffer to server");
+    sleep(2);
+
+
+    // let's try another way
+    GBuffer *gb = create_gbuffer_using_external_mem(256, 256, addr, mem_size);
+    if (gb == NULL) syslog_error("Failed creating gbuffer object");
+    GDrawing *gd = create_drawing_object(gb);
+    gd->ops->fill(gd);
+    
+    request.msg = 666; // assume this means "My buffer is ready"
+    request.args.nums.n1 = mid;
+    err = ipc_send(gserver_pid, &request);
+    chk(err, "sending buffer to server");
+    sleep(2);
+
+    gd->ops->set_color(gd, color_palette_tango_green());
+    gd->ops->filled_rect(gd, rect_of(10, 10, 50, 100));
+    request.msg = 666; // assume this means "My buffer is ready"
+    request.args.nums.n1 = mid;
+    err = ipc_send(gserver_pid, &request);
+    chk(err, "sending buffer to server");
+    sleep(2);
+
 
     sleep(2);
     syslog_info("Unmapping");
@@ -94,6 +118,7 @@ int main(int argc, char *argv[]) {
     chk(err, "unmapping shared memory");
     err = shm_destroy(mid);
     chk(err, "destroying shared memory");
+
 
 
     syslog_info("gdemo finished....");
