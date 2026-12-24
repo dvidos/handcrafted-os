@@ -16,15 +16,14 @@ struct GDrawingOps {
     void (*set_color)(GDrawing *d, Color color);
     void (*set_origin)(GDrawing *d, Point origin);
     void (*set_clip)(GDrawing *d, Rect clip);
+    void (*set_thickness)(GDrawing *d, uint32_t thickness);
 
     // void (*push_state)(GDrawing *d);
     // void (*pop_state)(GDrawing *d);
 
     void (*fill)(GDrawing *d);
-    void (*filled_rect)(GDrawing *d, Rect area);
-    // void (*hline)(GDrawing *d, Point origin, int width);
-    // void (*vline)(GDrawing *d, Point origin, int height);
-    // void (*border)(GDrawing *d, Rect area);
+    void (*rect)(GDrawing *d, Rect area);
+    void (*border)(GDrawing *d, Rect area);
 
     // void (*blit_copy)(GDrawing *d);
     // void (*blit_blend)(GDrawing *d);

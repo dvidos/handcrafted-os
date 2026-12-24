@@ -70,3 +70,27 @@ Rect rect_align(Rect container, Rect floaty, Alignment align) {
 
     return rect_of(x, y, floaty.width, floaty.height);
 }
+
+void rect_split(Rect r, int thickness, Rect *areas_arr9) {
+    int x1 = r.x;
+    int x2 = r.x + thickness;
+    int x3 = r.x + r.width - thickness;
+    int y1 = r.y;
+    int y2 = r.y + thickness;
+    int y3 = r.y + r.height - thickness;
+    int w2 = r.width - thickness - thickness;
+    int h2 = r.height - thickness - thickness;
+
+    // TOP: L/C/R
+    areas_arr9[0] = rect_of(x1, y1, thickness, thickness);
+    areas_arr9[1] = rect_of(x2, y1, w2,        thickness);
+    areas_arr9[2] = rect_of(x3, y1, thickness, thickness);
+    // MID: L/C/R
+    areas_arr9[3] = rect_of(x1, y2, thickness, h2);
+    areas_arr9[4] = rect_of(x2, y2, w2,        h2);
+    areas_arr9[5] = rect_of(x3, y2, thickness, h2);
+    // BOTTOM: L/C/R
+    areas_arr9[6] = rect_of(x1, y3, thickness, thickness);
+    areas_arr9[7] = rect_of(x2, y3, w2,        thickness);
+    areas_arr9[8] = rect_of(x3, y3, thickness, thickness);
+}

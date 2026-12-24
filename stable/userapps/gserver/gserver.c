@@ -102,8 +102,16 @@ void show_shared_buffer(uint32_t mid) {
     uint8_t *addr = shm_map(mid, SHM_FLAGS_READ);
     syslog_info("Mapped at address 0x%x", addr);
     //syslog_hex_debug(addr, 64, addr);
-    for (int y = 0; y < 256; y++) {
-        memcpy(&fb.buffer[  (y+100)*fb.pitch + 200 ], &addr[y*256], 256);
+    const int src_w = 256, src_h = 256;
+    const int dst_x = 200, dst_y = 100;
+    const int bytes_per_pixel = fb.bpp / 8;
+    const size_t row_bytes = (size_t)src_w * (size_t)bytes_per_pixel;
+
+    for (int y = 0; y < src_h; y++) {
+        size_t dst_off = (size_t)(dst_y + y) * (size_t)fb.pitch + (size_t)dst_x * (size_t)bytes_per_pixel;
+        if (dst_off + row_bytes > fb.buffer_size) break;
+        const uint8_t *src = addr + (size_t)y * row_bytes;
+        memcpy(fb.buffer + dst_off, src, row_bytes);
     }
     present_buffer_on_screen();
     shm_unmap(addr);

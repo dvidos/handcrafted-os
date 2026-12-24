@@ -88,7 +88,7 @@ int main(int argc, char *argv[]) {
     request.args.nums.n1 = mid;
     err = ipc_send(gserver_pid, &request);
     chk(err, "sending buffer to server");
-    sleep(2);
+    sleep(1);
 
 
     // let's try another way
@@ -101,18 +101,22 @@ int main(int argc, char *argv[]) {
     request.args.nums.n1 = mid;
     err = ipc_send(gserver_pid, &request);
     chk(err, "sending buffer to server");
-    sleep(2);
+    sleep(1);
 
+    gd->ops->set_color(gd, color_palette_tango_dark_gray());
+    gd->ops->fill(gd);
     gd->ops->set_color(gd, color_palette_tango_green());
-    gd->ops->filled_rect(gd, rect_of(10, 10, 50, 100));
+    gd->ops->rect(gd, rect_of(10, 10, 50, 100));
+    gd->ops->set_color(gd, color_palette_tango_bright_green());
+    gd->ops->set_thickness(gd, 5);
+    gd->ops->border(gd, rect_of(40, 30, 75, 100));
     request.msg = 666; // assume this means "My buffer is ready"
     request.args.nums.n1 = mid;
     err = ipc_send(gserver_pid, &request);
     chk(err, "sending buffer to server");
-    sleep(2);
+    sleep(1);
 
 
-    sleep(2);
     syslog_info("Unmapping");
     err = shm_unmap(addr);
     chk(err, "unmapping shared memory");

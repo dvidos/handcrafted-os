@@ -12,6 +12,7 @@ struct GDrawingData {
     Point origin;
     Rect clip;
     Color color;
+    uint32_t thickness;
 };
 
 static void gd_set_color(GDrawing *d, Color color) {
@@ -26,8 +27,12 @@ static void gd_set_origin(GDrawing *d, Point origin) {
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
     data->origin = origin;
 }
+static void gd_set_thickness(GDrawing *d, uint32_t thickness) {
+    GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
+    data->thickness = thickness;
+}
 
-static void gd_fill_all(GDrawing *d) {
+static void gd_fill(GDrawing *d) {
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
 
     // actually we should fill the intersection of buffer and clip, hence the clip
@@ -37,7 +42,7 @@ static void gd_fill_all(GDrawing *d) {
     }
 }
 
-static void gd_fill_rect(GDrawing *d, Rect area) {
+static void gd_rect(GDrawing *d, Rect area) {
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
 
     Rect paintable = rect_intersection(rect_reposition(area, data->origin), data->clip);
@@ -50,15 +55,41 @@ static void gd_fill_rect(GDrawing *d, Rect area) {
     }
 }
 
+static void gd_border(GDrawing *d, Rect area) {
+    GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
 
+    // reposition
+    area = rect_reposition(area, data->origin);
+    if (rect_is_empty(area) || rect_is_completely_outside(area, data->buffer_bounds))
+        return;
+    
+    Rect border_areas[9];
+    rect_split(area, data->thickness, border_areas);
+
+    // each area may have different color in 3d,
+    // and it may have different tile in rounded corners
+    for (int i = 0; i < 9; i++) {
+        if (i == 4) continue; // skip the mid-center
+
+        Rect fillable = rect_intersection(border_areas[i], data->clip);
+        if (rect_is_empty(fillable)) continue;
+
+        for (uint32_t y = fillable.y; y < (uint32_t)(fillable.y + fillable.height); y++) {
+            uint32_t *span = (uint32_t *)gbuffer_pixel_at(data->buffer, fillable.x, y);
+            span_fill32(span, data->color, fillable.width);
+        }
+    }
+}
 
 static GDrawingOps static_ops = {
     .set_color = gd_set_color,
     .set_origin = gd_set_origin,
     .set_clip = gd_set_clip,
+    .set_thickness = gd_set_thickness,
 
-    .fill = gd_fill_all,
-    .filled_rect = gd_fill_rect,
+    .fill = gd_fill,
+    .rect = gd_rect,
+    .border = gd_border,
 };
 
 GDrawing *create_drawing_object(GBuffer *buffer) {

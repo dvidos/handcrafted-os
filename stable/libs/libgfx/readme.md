@@ -27,6 +27,5 @@ Rectangles, fonts, rounded corners, blurring, gradients, shadows, etc.
 * `border()`
 * etc
 
-
-
-
+For borders, solid, 3D, rounded etc, as well as for rounded corners,
+we can reuse a nine-sliced tile set, with precalculated values.

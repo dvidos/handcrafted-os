@@ -15,7 +15,7 @@ typedef struct Rect {
 
 /// @brief 2D Alignment: top/middle/bottom, left/center/right
 typedef enum Alignment {
-    ALIGN_TOP_LEFT,
+    ALIGN_TOP_LEFT      = 1,
     ALIGN_MIDDLE_LEFT,
     ALIGN_BOTTOM_LEFT,
     ALIGN_TOP_CENTER,
@@ -25,7 +25,6 @@ typedef enum Alignment {
     ALIGN_MIDDLE_RIGHT,
     ALIGN_BOTTOM_RIGHT,
 } Alignment;
-
 
 static inline Rect  rect_of(int x, int y, int w, int h)        { return (Rect){ .x = x, .y = y, .width = w, .height = h }; }
 static inline Rect  rect_zero()                                { return (Rect){ .x = 0, .y = 0, .width = 0, .height = 0 }; }
@@ -41,6 +40,7 @@ static inline Size  rect_size(Rect r)                          { return (Size){ 
               Rect  rect_union(Rect a, Rect b);
               Rect  rect_crop(Rect a, Rect viewport);
               Rect  rect_align(Rect container, Rect floaty, Alignment align);
+              void  rect_split(Rect r, int thickness, Rect *areas_arr9);
 static inline bool  rect_is_empty(Rect a)                      { return a.width <= 0 || a.height <= 0; }
 static inline bool  rect_contains(Rect a, Point p)             { return p.x >= a.x && p.x < a.x + a.width && p.y >= a.y && p.y < a.y + a.height; }
 static inline bool  rects_are_equal(Rect a, Rect b)            { return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height; }
