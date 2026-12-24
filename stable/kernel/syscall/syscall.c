@@ -199,8 +199,8 @@ static inline int sys_ipc_reply(pid_t target_pid, ipc_message_t *response_ptr) {
 static inline int sys_shm_create(size_t page_count, uint32_t flags, shm_id_t *id_ptr) {
     return proc_shm_create(running_process(), page_count, flags, id_ptr);
 }
-static inline int sys_shm_map(shm_id_t id, bool writable, uintptr_t *out_addr) {
-    return proc_shm_map(running_process(), id, writable, out_addr);
+static inline int sys_shm_map(shm_id_t id, uint32_t flags, uintptr_t *out_addr) {
+    return proc_shm_map(running_process(), id, flags, out_addr);
 }
 static inline int sys_shm_unmap(virt_addr_t addr) {
     return proc_shm_unmap(running_process(), addr);
@@ -385,7 +385,7 @@ void isr_syscall(interrupt_frame_t *frame) {
             return_value = sys_shm_create((size_t)arg1, (uint32_t)arg2, (shm_id_t *)arg3);
             break;
         case SYS_SHM_MAP:  // args: shm_id, flags (returns virt address)
-            return_value = sys_shm_map((shm_id_t)arg1, (bool)arg2, (uintptr_t *)arg3);
+            return_value = sys_shm_map((shm_id_t)arg1, (uint32_t)arg2, (uintptr_t *)arg3);
             break;
         case SYS_SHM_UNMAP:  // args: virt address
             return_value = sys_shm_unmap((virt_addr_t)arg1);

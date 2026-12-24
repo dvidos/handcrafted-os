@@ -12,13 +12,13 @@
 #include <gui/gui.h>
 #include <hcos/svc_registry.h>
 #include <hcos/ipc.h>
-#include <kernel/ipc.h>
+#include <hcos/shmem.h>
 #include <assert.h>
 
 // ----------------------------------------------------------------
 
 struct fb {
-    void *addr;
+    void *hardware_address;
     int width;
     int height;
     int bpp;
@@ -26,8 +26,10 @@ struct fb {
     uint8_t *buffer;
     size_t buffer_size;
 };
+struct fb fb;
 
-void initialize_framebuffer_values(struct fb *fb) {
+
+void initialize_framebuffer_values() {
 
     framebuffer_info_t fb_info = {};
     void *fb_address = 0;
@@ -40,30 +42,28 @@ void initialize_framebuffer_values(struct fb *fb) {
     syslog_info("map_fb() returned: fb_addr=0x%08x, w=%d, h=%d, p=%d, bpp=%d", fb_address, fb_info.width, fb_info.height, fb_info.pitch, fb_info.bpp);
     // 0.181 SYSLOG    /bin/gui[3]          INFO   map() --> 0, fb_addr=0x40000000, w=1024, h=768, p=4096, bpp=32
 
-    fb->addr = fb_address;
-    fb->width = fb_info.width;
-    fb->height = fb_info.height;
-    fb->pitch = fb_info.pitch;
-    fb->bpp = fb_info.bpp;
+    fb.hardware_address = fb_address;
+    fb.width = fb_info.width;
+    fb.height = fb_info.height;
+    fb.pitch = fb_info.pitch;
+    fb.bpp = fb_info.bpp;
 
     // 1024 x 768 x 32bpp = 3MB. Pitch was reported as 4096 (same as 1024 x (32bpp / 8)).
-    fb->buffer_size = fb->pitch * fb->height;
-    fb->buffer = malloc(fb->buffer_size);
-    if (fb->buffer == NULL) {
+    fb.buffer_size = fb.pitch * fb.height;
+    fb.buffer = malloc(fb.buffer_size);
+    if (fb.buffer == NULL) {
         syslog_error("Failed acquiring work buffer for framebuffer");
         exit(1);
     }
 }
 
-void present_buffer_on_screen(struct fb *fb) {
-    memcpy(fb->addr, fb->buffer, fb->buffer_size);
+void present_buffer_on_screen() {
+    memcpy(fb.hardware_address, fb.buffer, fb.buffer_size);
 }
 
 // ---------------------------------------------------------
 
 void draw_colorful_background() {
-    struct fb fb;
-    initialize_framebuffer_values(&fb);
 
     // Fill buffer with gradient: red to green from left to right, blue to green from top to bottom
     for (int y = 0; y < fb.height; ++y) {
@@ -97,13 +97,31 @@ void register_as_graphics_server() {
     }
 }
 
+void show_shared_buffer(uint32_t mid) {
+    syslog_info("Mapping shm %d to see what will happen!", mid);
+    uint8_t *addr = shm_map(mid, SHM_FLAGS_READ);
+    syslog_info("Mapped at address 0x%x", addr);
+    syslog_hex_debug(addr, 64, addr);
+    for (int y = 0; y < 256; y++) {
+        memcpy(&fb.buffer[  (y+100)*fb.pitch + 200 ], &addr[y*256], 256);
+    }
+    present_buffer_on_screen();
+    shm_unmap(addr);
+}
+
 void handle_request(const ipc_message_t *request, ipc_message_t *response) {
     assert(request != NULL);
     assert(response != NULL);
     assert(request != response);
-
     memset(response, 0, sizeof(ipc_message_t));
-    response->msg = request->msg + 1;
+
+    if (request->msg == 666) {
+        // this is to draw the buffer from the shared memory
+        show_shared_buffer(request->args.nums.n1);
+    } else {
+        // all others, echo test
+        response->msg = request->msg + 1;
+    }
 }
 
 void consume_and_serve_requests() {
@@ -141,7 +159,8 @@ void consume_and_serve_requests() {
 int main(int argc, char *argv[]) {
     syslog_info("gserver running...");
 
-    draw_colorful_background();
+    initialize_framebuffer_values(&fb);
+    draw_colorful_background(&fb);
     register_as_graphics_server();
     consume_and_serve_requests();
 

@@ -61,7 +61,7 @@ error_t proc_shm_create(process_t *proc, size_t page_count, uint32_t flags, shm_
     return proc_deps.shared_mem->create(proc_deps.shared_mem, page_count, flags, proc->pid, out_id);
 }
 
-error_t proc_shm_map(process_t *proc, shm_id_t id, bool writable, virt_addr_t *out_addr) {
+error_t proc_shm_map(process_t *proc, shm_id_t id, uint32_t flags, virt_addr_t *out_addr) {
     ASSERT(proc != NULL);
     error_t err;
 
@@ -94,7 +94,7 @@ error_t proc_shm_map(process_t *proc, shm_id_t id, bool writable, virt_addr_t *o
     err = proc_deps.shared_mem->get_phpages(proc_deps.shared_mem, id, &first_page, &page_count);
     if (err) return err;
 
-    uint32_t vm_bits = VM_BIT_USER | (writable ? VM_BIT_RW : 0);
+    uint32_t vm_bits = VM_BIT_USER | ((flags & SHM_FLAGS_WRITABLE) ? VM_BIT_RW : 0);
     err = proc_deps.memory_mapper->map_pages(proc_deps.memory_mapper, proc->memory.page_dir, vaddr, first_page, page_count, vm_bits);
     if (err) {
         proc_deps.shared_mem->release(proc_deps.shared_mem, id);

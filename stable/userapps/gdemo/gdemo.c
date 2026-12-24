@@ -6,6 +6,16 @@
 #include <gui/gui.h>
 #include <hcos/svc_registry.h>
 #include <hcos/ipc.h>
+#include <hcos/shmem.h>
+
+// ----------------------------------------------------------------
+
+static void chk(int err, const char *process) {
+    if (err) {
+        syslog_error("Error %d when %d...", err, process);
+        exit(1);
+    }
+}
 
 // ----------------------------------------------------------------
 
@@ -40,28 +50,50 @@ int main(int argc, char *argv[]) {
     memset(&request, 0, sizeof(request));
     request.msg = 111;
     int err = ipc_send(gserver_pid, &request);
-    if (err) {
-        syslog_error("Error %d sending message...", err);
-        exit(1);
-    }
+    chk(err, "sending message");
 
     syslog_info("gdemo waiting to ipc_receive()...");
     err = ipc_receive(&request);
-    if (err) {
-        syslog_error("Error %d receiving message...", err);
-        exit(1);
-    }
+    chk(err, "receiving message");
     syslog_info("Gotten answer from %d, it says %d!", request.header.sender, request.msg);
 
     syslog_info("gdemo trying ipc_send_receive()...");
     request.msg = 555;
     err = ipc_send_receive(gserver_pid, &request);
-    if (err) {
-        syslog_error("Error %d in send_receive...", err);
-        exit(1);
-    }
+    chk(err, "send+receive message");
     syslog_info("Gotten reply from %d, it says %d!", request.header.sender, request.msg);
 
+
+    syslog_info("gdemo getting shared memory...");
+    size_t mem_size = 64 * 1024;
+    uint32_t mid;
+    err = shm_create(mem_size / 4096, 0, &mid);
+    chk(err, "creating shared memory");
+    syslog_info("Gotten shmid of %d", mid);
+
+    uint8_t *addr = shm_map(mid, SHM_FLAGS_WRITABLE);
+    syslog_info("Sh mem mapped to address 0x%x", addr);
+
+    for (unsigned i = 0; i < mem_size;) {
+        addr[i++] = 0xFF;
+        addr[i++] = (i & 0xFF);
+        addr[i++] = (i & 0xFF) >> 1;
+        addr[i++] = (i & 0xFF) >> 2;
+    }
+    syslog_hex_debug(addr, 64, addr);
+
+    syslog_info("Sending to gserver");
+    request.msg = 666; // assume this means "My buffer is ready"
+    request.args.nums.n1 = mid;
+    err = ipc_send(gserver_pid, &request);
+    chk(err, "sending buffer to server");
+
+    sleep(2);
+    syslog_info("Unmapping");
+    err = shm_unmap(addr);
+    chk(err, "unmapping shared memory");
+    err = shm_destroy(mid);
+    chk(err, "destroying shared memory");
 
 
     syslog_info("gdemo finished....");

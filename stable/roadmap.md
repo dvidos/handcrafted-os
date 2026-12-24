@@ -8,10 +8,10 @@
   * ~~Make /bin/init smart to understand text mode vs graphics mode.~~
   * ~~Use shared memory (shm_create/open/close)~~
   * ~~Service Registry to discover the graphics server pid~~
-    * proc_svc() functions.
-    * expose them via libc
-  * IPC for the control plane
-    * functions already exist, expose ipc_xxx() from libc
+    * ~~proc_svc() functions.~~
+    * ~~expose them via libc~~
+  * ~~IPC for the control plane~~
+    * ~~functions already exist, expose ipc_xxx() from libc~~
   * Shared memory for the data plane
     * proc_shm() functions, shm_id per process, translated from the sending pid to the receiving.
     * expose them via libc
@@ -33,6 +33,7 @@
   * Maybe add cmd line arguments options to /bin/init, so we can tell it to stop or restart something?
 * Fix the error (improve the proc <--> vmm integration)
   * `1.443 PG_ALLOC  page_allocator.c:213 WARN   Asked to release a memory with an already free page, addr=0x2bf9000, num_pages=1`
+* Improve dyntable, maybe rename, convert all static arrays into dynamic ones.
 
 
 
@@ -42,10 +43,10 @@
 * Make all kernel unit tests pass, pass unit test context in there (e.g. name of test), convert to EXCLUDE_UNIT_TESTS for intellisense.
 * Make all usertests pass, expand them
 * Shape up the shell a bit, so it works ok
-* Minimum editor, edit files, persist from session to session
+* Minimum editor (kilo), edit files, persist from session to session
 * In order to start a graphics manager:
-  * IPC
-  * Shareable physical memory pages
+  * ~~IPC~~
+  * ~~Shareable physical memory pages~~
 * Make VFS vtable driven, with dependencies
 
 

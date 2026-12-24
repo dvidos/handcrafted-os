@@ -1,6 +1,10 @@
 #pragma once
 #include "base.h"
 
+enum shm_flags {
+    SHM_FLAGS_READ     = 0,
+    SHM_FLAGS_WRITABLE = 1,
+};
 
 typedef struct shm_seg_info {
     uint32_t id;

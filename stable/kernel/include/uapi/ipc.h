@@ -16,15 +16,15 @@ typedef struct ipc_message {
     uint32_t msg; // application dependent
     union {
         struct {
-            uint32_t a1;
-            uint32_t a2;
-            uint32_t a3;
-            uint32_t a4;
-        } args;
+            uint32_t n1;
+            uint32_t n2;
+            uint32_t n3;
+            uint32_t n4;
+        } nums;
         uint8_t bytes[16];
         struct {
-            uint32_t address;
+            uint32_t addr;
             uint32_t size;
         } mem;
-    } payload;
+    } args;
 } ipc_message_t;
