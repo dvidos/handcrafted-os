@@ -8,10 +8,10 @@ typedef struct Point {
     int y;
 } Point;
 
-typedef struct Size {
+typedef struct Area {
     int width;
     int height;
-} Size;
+} Area;
 
 typedef struct Vector {
     int dx;
@@ -55,15 +55,15 @@ static inline bool  point_is_inside(Point p, Rect a)            { return p.x >= 
 static inline Point point_to_local(Point p, Rect container)     { return point_of(p.x - container.x, p.y - container.y); }
 static inline Point point_to_global(Point p, Rect container)    { return point_of(p.x + container.x, p.y + container.y); }
 
-static inline Size  size_of(int w, int h)                       { return (Size){.width = w, .height = h}; }
-static inline Size  size_zero()                                 { return (Size){.width = 0, .height = 0}; }
-static inline bool  size_is_empty(Size s)                       { return s.width <= 0 || s.height <= 0; }
-static inline Size  size_grow(Size s, int dx, int dy)           { return (Size){.width = s.width + dx, .height = s.height + dy}; }
-static inline Size  size_grow_by(Size s, int delta)             { return (Size){.width = s.width + delta, .height = s.height + delta}; }
+static inline Area  size_of(int w, int h)                       { return (Area){.width = w, .height = h}; }
+static inline Area  size_zero()                                 { return (Area){.width = 0, .height = 0}; }
+static inline bool  size_is_empty(Area s)                       { return s.width <= 0 || s.height <= 0; }
+static inline Area  size_grow(Area s, int dx, int dy)           { return (Area){.width = s.width + dx, .height = s.height + dy}; }
+static inline Area  size_grow_by(Area s, int delta)             { return (Area){.width = s.width + delta, .height = s.height + delta}; }
 
 static inline Rect  rect_of(int x, int y, int w, int h)        { return (Rect){.x = x, .y = y, .width = w, .height = h}; }
 static inline Rect  rect_zero()                                { return (Rect){.x = 0, .y = 0, .width = 0, .height = 0}; }
-static inline Rect  rect_with(Point p, Size s)                 { return (Rect){.x = p.x, .y = p.y, .width = s.width, .height = s.height}; }
+static inline Rect  rect_with(Point p, Area s)                 { return (Rect){.x = p.x, .y = p.y, .width = s.width, .height = s.height}; }
 static inline bool  rect_is_empty(Rect a)                      { return a.width <= 0 || a.height <= 0; }
 static inline bool  rect_contains(Rect a, Point p)             { return p.x >= a.x && p.x < a.x + a.width && p.y >= a.y && p.y < a.y + a.height; }
 static inline Rect  rect_between(Point p1, Point p2)           { return (Rect){.x = min(p1.x,p2.x), .y = min(p1.y,p2.y), .width = max(p1.x,p2.x) - min(p1.x,p2.x), .height = max(p1.y,p2.y) - min(p1.y,p2.y)}; }
@@ -73,7 +73,7 @@ static inline Rect  rect_translate(Rect a, Point delta)        { return (Rect){.
 static inline Rect  rect_to_local(Rect a, Rect container)      { return (Rect){.x = a.x - container.x, .y = a.y - container.y, .width = a.width, .height = a.height}; }
 static inline Rect  rect_to_global(Rect a, Rect container)     { return (Rect){.x = a.x + container.x, .y = a.y + container.y, .width = a.width, .height = a.height}; }
 static inline Point rect_location(Rect a)                      { return (Point){.x = a.x, .y = a.y}; }
-static inline Size  rect_size(Rect a)                          { return (Size){.width = a.width, .height = a.height}; }
+static inline Area  rect_size(Rect a)                          { return (Area){.width = a.width, .height = a.height}; }
 static inline Point rect_top_right(Rect a)                     { return point_of(a.x + a.width - 1, a.y); }
 static inline Point rect_bottom_left(Rect a)                   { return point_of(a.x, a.y + a.height - 1); }
 static inline Point rect_bottom_right(Rect a)                  { return point_of(a.x + a.width - 1, a.y + a.height - 1); }
@@ -85,7 +85,7 @@ static inline Point rect_bottom_right_exclusive(Rect a)        { return point_of
               bool  rect_is_completely_outside(Rect a, Rect container);
               bool  rect_is_completely_inside(Rect a, Rect container);
               Rect  rect_crop(Rect a, Rect viewport);
-              Rect  rect_align(Rect container, Size floaty, Alignment align);
+              Rect  rect_align(Rect container, Area floaty, Alignment align);
 
 
 static inline Vector  vector_of(int dx, int dy)                 { return (Vector){.dx = dx, .dy = dy}; }

@@ -3,6 +3,7 @@
 
 
 typedef uint32_t color_t; // first byte is opacity, 0xFF=solid, 0x00=transparect
+typedef uint32_t Color; // first byte is opacity, 0xFF=solid, 0x00=transparect
 
 
 static inline uint8_t color_a(color_t c) { return (c >> 24); }

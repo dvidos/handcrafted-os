@@ -85,7 +85,7 @@ Rect rect_crop(Rect a, Rect viewport) {
     return a;
 }
 
-Rect rect_align(Rect container, Size floaty, Alignment align) {
+Rect rect_align(Rect container, Area floaty, Alignment align) {
     int x = 0;
     int y = 0;
 
