@@ -14,23 +14,26 @@
 #include "../../include/uapi/ipc.h"
 
 /**
- * Virtual memory map of a user process
+ * Intended virtual memory map of a user process
  */
-//      ----------------------------        ---------
-#define VIRT_ADDR_SPACE_ELF_BASE             128 * MB    // starts at 0x0800_0000
-#define VIRT_ADDR_SPACE_ELF_SIZE             128 * MB    // all elf segments, up to 256MB
-//      ----------------------------        ---------
-#define VIRT_ADDR_SPACE_HEAP_BASE            256 * MB    // heap pointers appear as 0x1000_0000
-#define VIRT_ADDR_SPACE_HEAP_MAX_SIZE        512 * MB    //      ... all the way to 0x2FFF_FFFF
-#define VIRT_ADDR_SPACE_HEAP_INITIAL_SIZE      1 * MB    // don't allocate too much without reason
-//      ----------------------------        ---------
-#define VIRT_ADDR_SPACE_MEMMAP_BASE          768 * MB    // shared pointers appear as 0x3000_0000
-#define VIRT_ADDR_SPACE_MEMMAP_SIZE          512 * MB    //        ... all the way to 0x4FFF_FFFF
-//      ----------------------------        ---------
-#define VIRT_ADDR_SPACE_STACK_TOP           1536 * MB    // stack will be up to 0x5FFF_FFFF
-#define VIRT_ADDR_SPACE_STACK_MAX_SIZE         8 * MB    //  the lowest will be 0x5F80_0000
-#define VIRT_ADDR_SPACE_STACK_INITIAL_SIZE     1 * MB    // don't allocate too much without reason
-//      ----------------------------        ---------
+//      ----------------------------                ---------
+#define VIRT_ADDR_SPACE_KERNEL_BASE                    0         // start of kernel reserved space
+#define VIRT_ADDR_SPACE_KERNEL_SIZE                   64 * MB    // should consult kernel map for further break down...
+//      ----------------------------                ---------
+#define VIRT_ADDR_SPACE_ELF_BASE                     128 * MB    // starts at 0x0800_0000
+#define VIRT_ADDR_SPACE_ELF_SIZE                     128 * MB    // all elf segments, up to 256MB
+//      ----------------------------                ---------
+#define VIRT_ADDR_SPACE_HEAP_BASE                    256 * MB    // heap pointers appear as 0x1000_0000
+#define VIRT_ADDR_SPACE_HEAP_MAX_SIZE                512 * MB    //      ... all the way to 0x2FFF_FFFF
+#define VIRT_ADDR_SPACE_HEAP_INITIAL_SIZE              1 * MB    // don't allocate too much without reason
+//      ----------------------------                ---------
+#define VIRT_ADDR_SPACE_MEMMAP_BASE                  768 * MB    // shared pointers appear as 0x3000_0000
+#define VIRT_ADDR_SPACE_MEMMAP_SIZE                  512 * MB    //        ... all the way to 0x4FFF_FFFF
+//      ----------------------------                ---------
+#define VIRT_ADDR_SPACE_STACK_TOP                   1536 * MB    // stack will be up to 0x5FFF_FFFF
+#define VIRT_ADDR_SPACE_STACK_MAX_SIZE                 8 * MB    //  the lowest will be 0x5F80_0000
+#define VIRT_ADDR_SPACE_STACK_INITIAL_SIZE             1 * MB    // don't allocate too much without reason
+//      ----------------------------                ---------
 
 
 
