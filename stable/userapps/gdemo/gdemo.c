@@ -26,7 +26,7 @@ uint32_t get_gserver_pid() {
 
     syslog_info("Querying graphics server pid...");
     for (int tries = 0; tries < 5; tries++) {
-        err = svc_lookup(SVC_GSERVER, &gserver_pid);
+        err = svc_lookup(SVC_GUI_SERVER, &gserver_pid);
         if (!err) return gserver_pid;
 
         sleep(1);
@@ -85,7 +85,7 @@ void server_raw_ipc_demo() {
 
     syslog_info("Sending to gserver");
     request.msg_no = 666; // assume this means "My buffer is ready"
-    request.args.nums.u1 = mid;
+    request.args.s1 = mid;
     err = ipc_send(server_pid, &request);
     chk(err, "sending buffer to server");
     sleep(1);
@@ -98,7 +98,7 @@ void server_raw_ipc_demo() {
     gd->ops->fill(gd);
     
     request.msg_no = 666; // assume this means "My buffer is ready"
-    request.args.nums.u1 = mid;
+    request.args.s1 = mid;
     err = ipc_send(server_pid, &request);
     chk(err, "sending buffer to server");
     sleep(1);
@@ -111,7 +111,7 @@ void server_raw_ipc_demo() {
     gd->ops->set_thickness(gd, 5);
     gd->ops->border(gd, rect_of(40, 30, 75, 100));
     request.msg_no = 666; // assume this means "My buffer is ready"
-    request.args.nums.u1 = mid;
+    request.args.s1 = mid;
     err = ipc_send(server_pid, &request);
     chk(err, "sending buffer to server");
     sleep(1);

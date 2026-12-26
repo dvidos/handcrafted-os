@@ -3,7 +3,7 @@
 
 
 typedef enum {
-    SVC_GSERVER = 1u, // compositor, graphics server
+    SVC_GUI_SERVER = 1u, // compositor, graphics server
     SVC_NETD    = 2u, // network server (?)
     SVC_PRINTD  = 3u  // print server etc
 } service_id_t;

@@ -90,7 +90,7 @@ void draw_colorful_background() {
 
 void register_as_graphics_server() {
     syslog_info("Registering as graphics server, my pid is %d", getpid());
-    int err = svc_register_as(SVC_GSERVER);
+    int err = svc_register_as(SVC_GUI_SERVER);
     if (err) {
         syslog_error("Error %d registering as graphics server", err);
         sleep(10);
@@ -125,7 +125,7 @@ void handle_request(const ipc_message_t *request, ipc_message_t *response) {
 
     if (request->msg_no == 666) {
         // this is to draw the buffer from the shared memory
-        show_shared_buffer(request->args.nums.u1);
+        show_shared_buffer(request->args.s1);
     } else {
         // all others, echo test
         response->msg_no = request->msg_no + 1;
@@ -192,6 +192,7 @@ GuiResult srv_on_disconnect(GuiServer *config, uint32_t client_id) {
 
 static GuiServerOps static_server_ops = {
     .on_connect = srv_on_connect,
+    .get_screen_size = srv_get_screen_size,
     .on_disconnect = srv_on_disconnect,
 };
 

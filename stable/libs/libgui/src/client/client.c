@@ -12,17 +12,17 @@
 GuiResult gui_connect(GuiConnection *out_conn) {
     int err = 0;
 
-    syslog_info("looking up GSERVER pid...");
+    syslog_info("looking up GUI_SERVER pid...");
     uint32_t server_pid;
     for (int tries = 0; tries < 3; tries++) {
-        err = svc_lookup(SVC_GSERVER, &server_pid);
+        err = svc_lookup(SVC_GUI_SERVER, &server_pid);
         if (!err) break;
         sleep(1);
     }
     if (err)
         return GUI_RSLT_NO_SERVER;
     out_conn->server_pid = server_pid;
-    syslog_info("GSERVER pid is %d", server_pid);
+    syslog_info("GUI_SERVER pid is %d", server_pid);
 
 
     // we can now send+receive
@@ -32,13 +32,13 @@ GuiResult gui_connect(GuiConnection *out_conn) {
     msg.msg_no = GUI_OP_CONNECT;
     err = ipc_send_receive(server_pid, &msg);
     if (err) return GUI_RSLT_IPC_ERROR;
-    err = msg.args.shorts.n1; // we got response, status in first number
+    err = msg.args.s1; // we got response, status in first number
     if (err) return err;
 
     // housekeeping
-    out_conn->client_id = msg.args.shorts.n2;
-    out_conn->screen.width = msg.args.shorts.n3;
-    out_conn->screen.height = msg.args.shorts.n4;
+    out_conn->client_id = msg.args.s2;
+    out_conn->screen.width = msg.args.s3;
+    out_conn->screen.height = msg.args.s4;
 
     // we should be good for requests
     syslog_info("Successfully connected as client #%d, screen=%dx%dpx", out_conn->client_id, out_conn->screen.width, out_conn->screen.height);
@@ -59,10 +59,10 @@ GuiResult gui_disconnect(GuiConnection *con) {
     ipc_message_t msg;
     memset(&msg, 0, sizeof(ipc_message_t));
     msg.msg_no = GUI_OP_DISCONNECT;
-    msg.args.shorts.n1 = con->client_id;
+    msg.args.s1 = con->client_id;
     err = ipc_send_receive(con->server_pid, &msg);
     if (err) return GUI_RSLT_IPC_ERROR;
-    err = msg.args.shorts.n1; // we got response, status in first number
+    err = msg.args.s1; // we got response, status in first number
     if (err) return err;
     
     con->client_id = 0;

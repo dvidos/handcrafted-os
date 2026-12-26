@@ -22,3 +22,6 @@ enum GuiResult {
     GUI_RSLT_INVALID_ARG = -6,
     GUI_RSLT_CONFLICT = -7,
 };
+
+const char *gui_op_name(GuiOp op);
+const char *gui_result_name(GuiResult result);
