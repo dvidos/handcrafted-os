@@ -19,8 +19,8 @@ MODULE("SYSCALL", LOG_LEVEL_WARN);
 _Static_assert(sizeof(uint32_t) == sizeof(void *));
 
 
-static inline void sys_log_entry(process_t *proc, int level, uint8_t *buffer) {
-    logger_append("SYSLOG", NULL, 0, proc->name, proc->pid, level, "%s", buffer);
+static inline void sys_log_entry(process_t *proc, int level, const char *file, int line, uint8_t *buffer) {
+    logger_append("SYSLOG", file, line, proc->name, proc->pid, level, "%s", buffer);
 }
 static inline void sys_log_hex(process_t *proc, int level, uint8_t *address, uint32_t length, uint32_t starting_num) {
     logger_append_hex("SYSLOG", NULL, 0, proc->name, proc->pid, level, address, length, starting_num);
@@ -241,8 +241,8 @@ void isr_syscall(interrupt_frame_t *frame) {
         case SYS_ADD_TEST:
             return_value = arg1 + arg2 + arg3 + arg4 + arg5;
             break;
-        case SYS_LOG_ENTRY:
-            sys_log_entry(running_process(), arg1, (uint8_t *)arg2);
+        case SYS_LOG_ENTRY: // level, file, line, message
+            sys_log_entry(running_process(), arg1, (uint8_t *)arg2, arg3, (uint8_t *)arg4);
             break;
         case SYS_LOG_HEX_DUMP: // arg1 = level
             sys_log_hex(running_process(), arg1, (uint8_t *)arg2, (uint32_t)arg3, (uint32_t)arg4);

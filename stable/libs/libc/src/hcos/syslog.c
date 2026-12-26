@@ -1,6 +1,6 @@
 #include "../libc_internal.h"
 
-void syslog(int level, char *format, ...) {
+void syslog(int level, const char *file, int line, char *format, ...) {
     char syslog_buffer[128+1];
 
     va_list args;
@@ -8,7 +8,7 @@ void syslog(int level, char *format, ...) {
     vsnprintf(syslog_buffer, sizeof(syslog_buffer), format, args);
     va_end(args);
 
-    syscall(SYS_LOG_ENTRY, level, (int)syslog_buffer, 0, 0, 0);
+    syscall(SYS_LOG_ENTRY, level, (int)file, line, (int)syslog_buffer, 0);
 }
 
 
