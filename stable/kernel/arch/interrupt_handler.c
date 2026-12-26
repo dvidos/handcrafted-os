@@ -9,6 +9,7 @@
 #include "../utils/panic.h"
 #include "../include/bits.h"
 #include "../proc/multitask.h"
+#include "../proc/process/process.h"
 #include "../proc/procman/scheduler.h"
 
 
@@ -18,6 +19,8 @@ MODULE("ISR", LOG_LEVEL_DEBUG);
 void handle_page_access_error(interrupt_frame_t *frame);
 
 int erroneous_interrupts = 0;
+#define ASSUMED_KERNEL_PAGE_DIR   0x00100000
+
 
 void interrupt_handler_c(interrupt_frame_t *frame) {
 
@@ -96,35 +99,73 @@ void interrupt_handler_c(interrupt_frame_t *frame) {
 }
 
 void handle_page_access_error(interrupt_frame_t *frame) {
-    static int page_fault_num = 0;
-
-    page_fault_num++;
-    if (page_fault_num >= 3)
-        panic("Too many page faults");
+    // static int page_fault_num = 0;
+    // page_fault_num++;
+    // if (page_fault_num > 3)
+    //     panic("Too many page faults");
 
     uint32_t error_code = frame->err_code;
     uint32_t eip = frame->eip;
+    process_t *curr = running_process();
+    bool is_protection_error = (error_code & 0x01); // else non-present
+    bool is_write_attempt = (error_code & 0x02); // else reading
+    bool is_user_code = (error_code & 0x04); // else supervisor (<3) code
+    bool is_kernel_code = (eip < 0x08000000); // where we load elf segments
 
-    uint32_t addr = 0;
-    __asm__ __volatile__("mov %%cr2, %0" : "=r"(addr));
+    uint32_t fault_addr = 0;
+    __asm__ __volatile__("mov %%cr2, %0" : "=r"(fault_addr));
 
     page_dir_t cr3 = 0;
     __asm__ __volatile__("mov %%cr3, %0" : "=r"(cr3));
 
-    const char *mem_area = "";
+    char actor[64];
+    sprintfn(actor, sizeof(actor), is_kernel_code ? "Kernel" : (curr ? curr->name : "Somebody"));
+    
+    char failure_description[96];
+    char *operation = is_write_attempt ? "writing" : "reading";
+    char *fail_reason = is_protection_error ? "protected" : "missing";
+    char *ring_name = is_user_code ? "user (ring3)" : "priviledged";
+    if (fault_addr == 0)
+        sprintfn(failure_description, sizeof(failure_description), "%s tried %s using a null pointer", actor, operation);
+    else if (fault_addr <= 64)
+        sprintfn(failure_description, sizeof(failure_description), "%s tried %s a struct member, using a null pointer (offset %d)", actor, operation, fault_addr);
+    else
+        sprintfn(failure_description, sizeof(failure_description), "%s tried %s at address 0x%x, in a %s page, using %s code", actor, operation, fault_addr, fail_reason, ring_name);
+    
+    char elf_filename[64];
+    if (is_kernel_code) {
+        sprintfn(elf_filename, sizeof(elf_filename), "%s", "./kernel/kernel.elf");
+    } else if (curr != NULL) {
+        char *name = curr->name;
+        if (memcmp(name, "/bin/", 5) == 0) name += 5;
+        sprintfn(elf_filename, sizeof(elf_filename), "./userapps/%s/%s", name, name);
+    } else {
+        strcpy(elf_filename, "???");
+    }
+    char addr2line_cmd[96];
+    sprintfn(addr2line_cmd, sizeof(addr2line_cmd), "addr2line -f -e %s 0x%x", elf_filename, eip);
 
-    // TODO: make message of type: "Kernel tried reading null pointer, at EIP = XXXX"
-    // or "Process /bin/asdf tried writing to null pointer, at EIP = XXXX"
+    char *cs_comment;
+    uint16_t base_seg = frame->cs & ~0x0003; // filter out the RPL bits (Requestor Privilege Level)
+    if      (base_seg == 0x08) cs_comment = "kernel code selector";
+    else if (base_seg == 0x18) cs_comment = "user code selector";
+    else                       cs_comment = "unknown code selector";
 
-    log_warn("Page Fault (#%d):", page_fault_num);
-    log_warn("  EAX 0x%08x  EBX 0x%08x  ECX 0x%08x  EDX 0x%08x  ", frame->eax, frame->ebp, frame->ecx, frame->edx);
-    log_warn("  EBP 0x%08x  ESP 0x%08x  ESI 0x%08x  EDI 0x%08x  ", frame->ebp, frame->user_esp, frame->esi, frame->edi);
-    log_warn("   CS 0x%08x (0x%x is kernel, 0x%x is user)", frame->cs, 0x08, 0x18);
-    log_warn("  EIP 0x%08x (addr2line -f -e ./kernel/kernel.elf 0x%x)", eip, eip);
-    log_warn("  CR3 0x%08x", cr3);
-    log_warn("  CR2 0x%08x address space: %s", addr, mem_area);
-    log_warn("  err 0x%08x", error_code);
-    log_warn("      - P: %s", IS_BIT(error_code, 0) ? "page protection" : "page missing");
-    log_warn("      - W: %s", IS_BIT(error_code, 1) ? "write attempt" : "read attempt");
-    log_warn("      - U: %s", IS_BIT(error_code, 1) ? "ring 3 (user)" : "ring 0-2 (supervisor)");
+    char *cr3_comment;
+    if (curr != NULL && cr3 == curr->memory.page_dir) { cr3_comment = "matches the PD of current process"; }
+    else if (cr3 == ASSUMED_KERNEL_PAGE_DIR)          { cr3_comment = "matches PD of kernel"; }
+    else                                              { cr3_comment = "unrecognizable"; }
+
+    log_critical("Memory Fault: %s", failure_description);
+    log_critical("------------------------------------------------------");
+    log_critical("Current process: %s (pid %d)", curr ? curr->name : "(none)", curr ? curr->pid : 0);
+    log_critical("EAX 0x%08x  EBX 0x%08x  ECX 0x%08x  EDX 0x%08x  ", frame->eax, frame->ebx, frame->ecx, frame->edx);
+    log_critical("EBP 0x%08x  ESP 0x%08x  ESI 0x%08x  EDI 0x%08x  ", frame->ebp, frame->user_esp, frame->esi, frame->edi);
+    log_critical("CR2      0x%08x - attempted operation memory address", fault_addr);
+    log_critical("CR3      0x%08x - %s", cr3, cr3_comment);
+    log_critical("CS             0x%02x - %s", frame->cs, cs_comment);
+    log_critical("EIP      0x%08x - %s", eip, addr2line_cmd);
+    log_critical("Err code 0x%08x - bit0=%d (0=miss/1=prot), bit1=%d (0=read/1=write), bit2=%d (0=super/1=user)", error_code, (error_code & 0x1)>>0, (error_code & 0x2)>>1, (error_code & 0x4)>>2);
+
+    panic("Memory fault - stopping");
 }
