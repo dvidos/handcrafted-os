@@ -9,11 +9,11 @@
 #include "mem_log.h"
 
 static char *level_captions[] = {
-    "NONE ",
-    "CRIT ",
+    "NONE",
+    "CRIT",
     "ERROR",
-    "WARN ",
-    "INFO ",
+    "WARN",
+    "INFO",
     "DEBUG",
     "TRACE"
 };
@@ -29,7 +29,11 @@ typedef struct appender {
 
 static appender_t appenders[MAX_APPENDERS];
 static int appender_count;
+
+#define MAX_COL_WIDTHS  4 // time, module/process, file:line,  severity.
+static int column_widths[MAX_COL_WIDTHS] = {0,};
 log_level_t _logger_global_minimum_log_level;
+
 
 
 // -------------------------------------------------------------------------
@@ -72,40 +76,51 @@ void logger_set_global_minimum_log_level(log_level_t level) {
 
 // --------------------------------------------------------------------------------------------------
 
+static void _append_one_column(appender_t *app, const char *text, int col_num) {
+    int len = text == NULL ? 0 : strlen(text);
+    
+    if (col_num < MAX_COL_WIDTHS) {
+        if (len > column_widths[col_num])
+            column_widths[col_num] = len;
+    }
+
+    if (text != NULL)
+        app->write(app->context, text);
+    
+    if (col_num < MAX_COL_WIDTHS) {
+        for (int i = 0; i < column_widths[col_num] - len; i++)
+            app->write(app->context, " ");
+    }
+
+    app->write(app->context, " ");
+}
+
 static void _append_one_appender(const char *timing, const char *module_name, const char *file, unsigned line, const char *proc_name, pid_t pid, log_level_t level, const char *prompt, const char *message, appender_t *app) {
+    char buffer[128] = {0,};
     if (!app->write)
         return;
-    
-    char buffer[128] = {0,};
 
-    app->write(app->context, timing);
-    app->write(app->context, " ");
+    _append_one_column(app, timing, 0);
 
-    if (module_name != NULL) {
-        strcpy(buffer, module_name);
+    if (proc_name != NULL) {
+        _append_one_column(app, proc_name, 1);
+    } else if (module_name != NULL) {
+        _append_one_column(app, module_name, 1);
     }
-    app->write(app->context, buffer);
-    for (int i = 0; i < 10 - strlen(module_name); i++) app->write(app->context, " ");
 
-    if (file != NULL && line != 0) {
+    if (file != NULL && line > 0) {
         char *sep = strrchr(file, '/');
-        sprintfn(buffer, sizeof(buffer), "%s:%u ", sep == NULL ? file : sep + 1, line);
-    } else if (proc_name != NULL && pid != 0) {
-        sprintfn(buffer, sizeof(buffer), "%s[%u] ", proc_name, pid);
-    } else {
-        strcpy(buffer, "");
+        sprintfn(buffer, sizeof(buffer), "%s:%u", sep == NULL ? file : sep + 1, line);
+        _append_one_column(app, buffer, 2);
     }
-    app->write(app->context, buffer);
-    for (int i = 0; i < 21 - strlen(buffer); i++) app->write(app->context, " ");
 
-    app->write(app->context, level_captions[level]);
-    app->write(app->context, "  ");
+    _append_one_column(app, level_captions[level], 3);
 
     if (prompt != NULL && prompt[0] != 0) {
+        // prompt is a prefix for formatters
         app->write(app->context, prompt);
         app->write(app->context, " ");
     }
-
     app->write(app->context, message);
     app->write(app->context, "\n");
 }
