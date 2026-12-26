@@ -16,7 +16,9 @@ LIB_ARCHIVE=libgui.a
 DIRNAME=gui
 C_FILES = \
 	$(wildcard src/*.c) \
-	$(wildcard src/gui/*.c)
+	$(wildcard src/gui/*.c) \
+	$(wildcard src/client/*.c) \
+	$(wildcard src/server/*.c)
 
 OBJ_FILES = $(C_FILES:.c=.o) 
 DEP_FILES = $(C_FILES:.c=.d)

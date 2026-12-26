@@ -11,17 +11,19 @@ ifeq ($(strip $(BUILD_DIR)),)
 endif
 
 # what to compile / link against
-LIBC_LIB_DIR     := $(BUILD_DIR)/rootfs/usr/lib
-LIBC_INCLUDE_DIR := $(BUILD_DIR)/rootfs/usr/include
-LIBC             := $(LIBC_LIB_DIR)/libc.a
+USR_LIB_DIR     := $(BUILD_DIR)/rootfs/usr/lib
+USR_INCLUDE_DIR := $(BUILD_DIR)/rootfs/usr/include
+LIBC            := $(USR_LIB_DIR)/libc.a
+LIBGFX          := $(USR_LIB_DIR)/libgfx.a
+LIBGUI          := $(USR_LIB_DIR)/libgui.a
 
-# $(warning Using $(LIBC_INCLUDE_DIR) for includes)
-# $(warning Using $(LIBC_LIB_DIR) for linking)
+# $(warning Using $(USR_INCLUDE_DIR) for includes)
+# $(warning Using $(USR_LIB_DIR) for linking)
 
 
 CFLAGS = \
 	-std=gnu99 -ffreestanding -Wall -Wextra -Wno-unused-parameter -g -O2 \
-	-I$(LIBC_INCLUDE_DIR)
+	-I$(USR_INCLUDE_DIR)
 
-LDFLAGS = -nostdlib -L$(LIBC_LIB_DIR) -lc
+LDFLAGS = -nostdlib -L$(USR_LIB_DIR) -lc
 

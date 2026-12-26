@@ -4,7 +4,7 @@ OUT=gdemo
 FILES=gdemo.c
 LDFLAGS += -lgfx -lgui
 
-$(OUT): $(FILES) $(LIBC)
+$(OUT): $(FILES) $(LIBC) $(LIBGUI) $(LIBGFX)
 	$(CC) $(CFLAGS) -o $@ $(FILES) $(LDFLAGS)
 
 clean:

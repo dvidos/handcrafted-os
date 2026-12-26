@@ -9,7 +9,7 @@
 #include <unistd.h>
 #include <sys/wait.h>
 #include <gfx/gfx.h>
-#include <gui/gui.h>
+#include <gui/server.h>
 #include <hcos/svc_registry.h>
 #include <hcos/ipc.h>
 #include <hcos/shmem.h>
@@ -123,16 +123,16 @@ void handle_request(const ipc_message_t *request, ipc_message_t *response) {
     assert(request != response);
     memset(response, 0, sizeof(ipc_message_t));
 
-    if (request->msg == 666) {
+    if (request->msg_no == 666) {
         // this is to draw the buffer from the shared memory
-        show_shared_buffer(request->args.nums.n1);
+        show_shared_buffer(request->args.nums.u1);
     } else {
         // all others, echo test
-        response->msg = request->msg + 1;
+        response->msg_no = request->msg_no + 1;
     }
 }
 
-void consume_and_serve_requests() {
+void consume_and_serve_manual_requests() {
     ipc_message_t request;
     ipc_message_t response;
     int err;
@@ -146,7 +146,7 @@ void consume_and_serve_requests() {
         }
 
         bool wants_reply = request.header.flags & IHF_NEEDS_REPLY;
-        syslog_info("Got message: sender=%u, reply=%u, msg=%u", request.header.sender, wants_reply ? 1 : 0, request.msg);
+        syslog_info("Got message: sender=%u, reply=%u, msg=%u", request.header.sender, wants_reply ? 1 : 0, request.msg_no);
         handle_request(&request, &response);
 
         if (wants_reply) {
@@ -164,13 +164,66 @@ void consume_and_serve_requests() {
     }
 }
 
+// -----------------------------------------------------------------------
+
+GuiResult srv_on_connect(GuiServer *config, uint32_t client_pid, uint32_t *out_client_id) {
+    // assume we created slot and client id and stuff
+    *out_client_id = 1234;
+    return GUI_RSLT_OK;
+}
+
+GuiResult srv_get_screen_size(GuiServer *config, uint32_t *width, uint32_t *height) {
+    *width = fb.width;
+    *height = fb.height;
+    return GUI_RSLT_OK;
+}
+
+GuiResult srv_on_echo(GuiServer *config, uint32_t client_id) {
+    return GUI_RSLT_NOT_SUPPORTED;
+}
+
+GuiResult srv_on_disconnect(GuiServer *config, uint32_t client_id) {
+    // assume we stopped
+    if (client_id != 1234)
+        return GUI_RSLT_NOT_FOUND;
+    return GUI_RSLT_OK;
+}
+
+
+static GuiServerOps static_server_ops = {
+    .on_connect = srv_on_connect,
+    .on_disconnect = srv_on_disconnect,
+};
+
+// -----------------------------------------------------------------------
+
+void run_gserver_through_libgui() {
+    GuiServer config;
+    config.ops = &static_server_ops;
+
+    int err = gui_server_start(&config);
+    if (err) { syslog_error("failed starting server - %d", err); exit(1); }
+
+    err = gui_server_dispatch_loop(&config);
+    if (err) { syslog_error("failed running server - %d", err); exit(1); }
+
+    err = gui_server_stop(&config);
+    if (err) { syslog_error("failed stopping server - %d", err); exit(1); }
+}
+
+// -----------------------------------------------------------------------
+
+
 int main(int argc, char *argv[]) {
     syslog_info("gserver running...");
 
     initialize_framebuffer_values(&fb);
     draw_colorful_background(&fb);
-    register_as_graphics_server();
-    consume_and_serve_requests();
 
+    // register_as_graphics_server();
+    // consume_and_serve_manual_requests();
+
+    run_gserver_through_libgui();
+    
     return 0;
 }

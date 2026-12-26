@@ -7,6 +7,7 @@
 #include <hcos/svc_registry.h>
 #include <hcos/ipc.h>
 #include <hcos/shmem.h>
+#include <gui/client.h>
 
 // ----------------------------------------------------------------
 
@@ -36,32 +37,27 @@ uint32_t get_gserver_pid() {
     return -1;
 }
 
-int main(int argc, char *argv[]) {
-    syslog_info("gdemo running...");
+void server_raw_ipc_demo() {
 
-    // int gfv = gfx_version();
-    // int guv = gui_version();
-    // syslog_info("gfx version: %d, gui version: %d", gfv, guv);
+    uint32_t server_pid = get_gserver_pid();
+    syslog_info("Gotten graphics server pid of %d, ipc_sending() IPC message", server_pid);
 
-    uint32_t gserver_pid = get_gserver_pid();
-
-    syslog_info("Gotten graphics server pid of %d, ipc_sending() IPC message", gserver_pid);
     ipc_message_t request;
     memset(&request, 0, sizeof(request));
-    request.msg = 111;
-    int err = ipc_send(gserver_pid, &request);
+    request.msg_no = 111;
+    int err = ipc_send(server_pid, &request);
     chk(err, "sending message");
 
     syslog_info("gdemo waiting to ipc_receive()...");
     err = ipc_receive(&request);
     chk(err, "receiving message");
-    syslog_info("Gotten answer from %d, it says %d!", request.header.sender, request.msg);
+    syslog_info("Gotten answer from %d, it says %d!", request.header.sender, request.msg_no);
 
     syslog_info("gdemo trying ipc_send_receive()...");
-    request.msg = 555;
-    err = ipc_send_receive(gserver_pid, &request);
+    request.msg_no = 555;
+    err = ipc_send_receive(server_pid, &request);
     chk(err, "send+receive message");
-    syslog_info("Gotten reply from %d, it says %d!", request.header.sender, request.msg);
+    syslog_info("Gotten reply from %d, it says %d!", request.header.sender, request.msg_no);
 
 
     syslog_info("gdemo getting shared memory...");
@@ -76,17 +72,21 @@ int main(int argc, char *argv[]) {
 
     unsigned i = 0;
     while (i < mem_size) {
-        addr[i++] = 0xFF;
-        addr[i++] = (i & 0xFF);
-        addr[i++] = (i & 0xFF) >> 1;
-        addr[i++] = (i & 0xFF) >> 2;
+        addr[i] = 0xFF;
+        i++;
+        addr[i] = (i & 0xFF);
+        i++;
+        addr[i] = (i & 0xFF) >> 1;
+        i++;
+        addr[i] = (i & 0xFF) >> 2;
+        i++;
     }
     //syslog_hex_debug(addr, 64, addr);
 
     syslog_info("Sending to gserver");
-    request.msg = 666; // assume this means "My buffer is ready"
-    request.args.nums.n1 = mid;
-    err = ipc_send(gserver_pid, &request);
+    request.msg_no = 666; // assume this means "My buffer is ready"
+    request.args.nums.u1 = mid;
+    err = ipc_send(server_pid, &request);
     chk(err, "sending buffer to server");
     sleep(1);
 
@@ -97,9 +97,9 @@ int main(int argc, char *argv[]) {
     GDrawing *gd = create_drawing_object(gb);
     gd->ops->fill(gd);
     
-    request.msg = 666; // assume this means "My buffer is ready"
-    request.args.nums.n1 = mid;
-    err = ipc_send(gserver_pid, &request);
+    request.msg_no = 666; // assume this means "My buffer is ready"
+    request.args.nums.u1 = mid;
+    err = ipc_send(server_pid, &request);
     chk(err, "sending buffer to server");
     sleep(1);
 
@@ -110,21 +110,42 @@ int main(int argc, char *argv[]) {
     gd->ops->set_color(gd, color_palette_tango_bright_green());
     gd->ops->set_thickness(gd, 5);
     gd->ops->border(gd, rect_of(40, 30, 75, 100));
-    request.msg = 666; // assume this means "My buffer is ready"
-    request.args.nums.n1 = mid;
-    err = ipc_send(gserver_pid, &request);
+    request.msg_no = 666; // assume this means "My buffer is ready"
+    request.args.nums.u1 = mid;
+    err = ipc_send(server_pid, &request);
     chk(err, "sending buffer to server");
     sleep(1);
-
 
     syslog_info("Unmapping");
     err = shm_unmap(addr);
     chk(err, "unmapping shared memory");
     err = shm_destroy(mid);
     chk(err, "destroying shared memory");
+}
 
+void server_gui_lib_demo() {
+    GuiConnection conn;
+    GuiResult res;
 
+    res = gui_connect(&conn);
+    if (res != GUI_RSLT_OK) { syslog_info("gui_connect() -> %d", res); return; }
+
+    res = gui_disconnect(&conn);
+    if (res != GUI_RSLT_OK) { syslog_info("gui_disconnect() -> %d", res); return; }
+}
+
+int main(int argc, char *argv[]) {
+    syslog_info("gdemo running...");
+
+    // int gfv = gfx_version();
+    // int guv = gui_version();
+    // syslog_info("gfx version: %d, gui version: %d", gfv, guv);
+
+    // server_raw_ipc_demo();
+
+    server_gui_lib_demo();
 
     syslog_info("gdemo finished....");
+    sleep(10);
     return 0;
 }
