@@ -125,7 +125,7 @@ void handle_request(const ipc_message_t *request, ipc_message_t *response) {
 
     if (request->msg_no == 666) {
         // this is to draw the buffer from the shared memory
-        show_shared_buffer(request->args.s1);
+        show_shared_buffer(request->args.n1);
     } else {
         // all others, echo test
         response->msg_no = request->msg_no + 1;

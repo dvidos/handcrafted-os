@@ -2,7 +2,7 @@ include ../user-config.mk
 
 OUT=gserver
 FILES=gserver.c
-LDFLAGS += -lgfx -lgui
+LDFLAGS := $(filter-out -lc,$(LDFLAGS)) -lgfx -lgui -lc
 
 $(OUT): $(FILES) $(LIBC) $(LIBGUI) $(LIBGFX)
 	$(CC) $(CFLAGS) -o $@ $(FILES) $(LDFLAGS)

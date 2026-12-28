@@ -1,16 +1,6 @@
 #pragma once
 
-typedef enum GuiOp GuiOp;
 typedef enum GuiResult GuiResult;
-
-enum GuiOp {
-    GUI_OP_CONNECT = 1,
-    GUI_OP_ECHO = 2,
-    GUI_OP_DISCONNECT = 3,
-    GUI_OP_CREATE_SURFACE = 4,
-    GUI_OP_DESTROY_SURFACE = 5,
-    GUI_OP_PRESENT_SURFACE = 6,
-};
 
 enum GuiResult {
     GUI_RSLT_OK = 0,
@@ -23,5 +13,32 @@ enum GuiResult {
     GUI_RSLT_CONFLICT = -7,
 };
 
-const char *gui_op_name(GuiOp op);
+enum GuiSurfaceFlags {
+    SURF_NONE = 0,
+
+    // layering
+    SURF_LAYER_BG,          // background, decorational
+    SURF_LAYER_NORMAL,      // app windows
+    SURF_LAYER_DOCK,        // for docks, panels, etc
+    SURF_LAYER_POPUP,       // for tooltip, menus, etc
+
+    // window decoration
+    SURF_WIN_DECORATED,     // title, borders etc, else nothing.
+
+    // surface transparency
+    SURF_OPAQUE,            // no transparency, use simple & fast copy
+    SURF_TRANSPARENT,       // has transparency, use precomputed premultiplied alpha
+
+    // visibility
+    SURF_HIDDEN,            // keep allocated and mapped, but omit from blit.
+
+    // input filtering
+    SURF_PASSTHROUGH,       // skip from pointer hit-test
+    SURF_NO_KBD_FOCUS,      // do not assign keyboard focus
+
+    // movability
+    SURF_FIXED_POS,         // suppress drag/move and skip auto placement
+};
+
 const char *gui_result_name(GuiResult result);
+

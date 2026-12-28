@@ -85,7 +85,7 @@ void server_raw_ipc_demo() {
 
     syslog_info("Sending to gserver");
     request.msg_no = 666; // assume this means "My buffer is ready"
-    request.args.s1 = mid;
+    request.args.n1 = mid;
     err = ipc_send(server_pid, &request);
     chk(err, "sending buffer to server");
     sleep(1);
@@ -98,7 +98,7 @@ void server_raw_ipc_demo() {
     gd->ops->fill(gd);
     
     request.msg_no = 666; // assume this means "My buffer is ready"
-    request.args.s1 = mid;
+    request.args.n1 = mid;
     err = ipc_send(server_pid, &request);
     chk(err, "sending buffer to server");
     sleep(1);
@@ -111,7 +111,7 @@ void server_raw_ipc_demo() {
     gd->ops->set_thickness(gd, 5);
     gd->ops->border(gd, rect_of(40, 30, 75, 100));
     request.msg_no = 666; // assume this means "My buffer is ready"
-    request.args.s1 = mid;
+    request.args.n1 = mid;
     err = ipc_send(server_pid, &request);
     chk(err, "sending buffer to server");
     sleep(1);
@@ -124,17 +124,22 @@ void server_raw_ipc_demo() {
 }
 
 void server_gui_lib_demo() {
-    GuiConnection conn;
+    GuiConnection con;
     GuiResult res;
 
-    res = gui_connect(&conn);
+    con.debug_comms = true;
+    res = gui_connect(&con);
     if (res != GUI_RSLT_OK) { syslog_info("gui_connect() -> %d", res); return; }
+    
 
-    res = gui_disconnect(&conn);
+    // we need to create a new surface, so shm, gbuffer etc.
+
+    res = gui_disconnect(&con);
     if (res != GUI_RSLT_OK) { syslog_info("gui_disconnect() -> %d", res); return; }
 }
 
 int main(int argc, char *argv[]) {
+    sleep(1); // give time to gui_server to prepare
     syslog_info("gdemo running...");
 
     // int gfv = gfx_version();

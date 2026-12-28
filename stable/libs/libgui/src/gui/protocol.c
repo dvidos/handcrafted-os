@@ -1,4 +1,5 @@
 #include "../../include/protocol.h"
+#include "../protocol_internal.h"
 
 
 const char *gui_op_name(GuiOp op) {

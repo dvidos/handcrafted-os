@@ -26,7 +26,7 @@ DEP_FILES = $(C_FILES:.c=.d)
 
 all: $(LIB_ARCHIVE)
 
-$(LIB_ARCHIVE): $(OBJ_FILES)
+$(LIB_ARCHIVE): $(OBJ_FILES) $(LIBC) $(LIBGFX)
 	$(AR) rcs $@ $(OBJ_FILES)
 
 %.o: %.c

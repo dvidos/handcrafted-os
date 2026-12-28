@@ -1,4 +1,5 @@
 #include "../../include/server.h"
+#include "../protocol_internal.h"
 #include <hcos/syslog.h>
 #include <unistd.h>
 #include <string.h>
@@ -50,7 +51,7 @@ static GuiResult handle_server_request(GuiServer *config, ipc_message_t *request
     memset(response, 0, sizeof(ipc_message_t));
 
     syslog_debug("Got %d=%s(%d, %d, %d, %d, %d, %d)", request->msg_no, gui_op_name(request->msg_no),
-        request->args.s1, request->args.s2, request->args.s3, request->args.s4, request->args.s5, request->args.s6);
+        request->args.n1, request->args.n2, request->args.n3, request->args.n4, request->args.n5, request->args.n6);
 
     switch (request->msg_no) {
         case GUI_OP_CONNECT:
@@ -60,10 +61,10 @@ static GuiResult handle_server_request(GuiServer *config, ipc_message_t *request
             result = config->ops->on_connect(config, request->header.sender, &client_id);
             if (config->ops->get_screen_size != NULL)
                 config->ops->get_screen_size(config, &width, &height);
-            response->args.s1 = result;
-            response->args.s2 = client_id;
-            response->args.s3 = width;
-            response->args.s4 = height;
+            response->args.n1 = result;
+            response->args.n2 = client_id;
+            response->args.n3 = width;
+            response->args.n4 = height;
             break;
 
         case GUI_OP_ECHO:
@@ -73,14 +74,14 @@ static GuiResult handle_server_request(GuiServer *config, ipc_message_t *request
             if (config->ops->on_disconnect == NULL)
                 return GUI_RSLT_NOT_SUPPORTED;
             // request shorts: 1=client_id
-            client_id = request->args.s1;
+            client_id = request->args.n1;
             result = config->ops->on_disconnect(config, client_id);
             break;
     }
 
     syslog_debug("Reply (%d=%s, %d, %d, %d, %d, %d)", 
-        response->args.s1, gui_result_name(response->args.s1), 
-        response->args.s2, response->args.s3, response->args.s4, response->args.s5, response->args.s6);
+        response->args.n1, gui_result_name(response->args.n1), 
+        response->args.n2, response->args.n3, response->args.n4, response->args.n5, response->args.n6);
 
     return result;
 }
@@ -103,7 +104,7 @@ GuiResult gui_server_dispatch_loop(GuiServer *config) {
         result = handle_server_request(config, &request, &response);
 
         // provide reply
-        response.args.s1 = result;
+        response.args.n1 = result;
         err = ipc_reply(request.header.sender, &response);
         if (err) return GUI_RSLT_IPC_ERROR;
     }
