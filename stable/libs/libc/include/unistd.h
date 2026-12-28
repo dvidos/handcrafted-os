@@ -50,6 +50,7 @@ int getpagesize(void);
 int setpgid(pid_t pid, pid_t pgid);
 pid_t setsid(void);
 unsigned int sleep(unsigned int seconds);
+unsigned int sleep_ms(unsigned int millisecs);
 int pause(void);
 void sync(void);
 long sysconf(int name);
