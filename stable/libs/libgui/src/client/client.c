@@ -38,7 +38,7 @@ static GuiResult _server_call_with_response(GuiConnection *con, GuiOp op, const 
     GuiResult result = ipc_err ? GUI_RSLT_IPC_ERROR : msg.reply_status;
     
     if (con->debug_comms)
-        syslog_info("gui client -> %s (%d) -> server -> %s (%d)", gui_op_name(op), op, gui_result_name(result), result);
+        syslog_debug("gui client -> %s (%d) -> server -> %s (%d)", gui_op_name(op), op, gui_result_name(result), result);
 
     if (resp != NULL && result == GUI_RSLT_OK)
         memcpy(resp, msg.bytes, resp_size);
@@ -74,9 +74,8 @@ GuiResult gui_connect(GuiConnection *out_con) {
     // we can now send+receive
     syslog_info("Connecting attempt...");
 
-    struct gui_connect_request req = { };
     struct gui_connect_response resp = { };
-    err = _server_call_with_response(out_con, GUI_OP_CONNECT, &req, sizeof(req), &resp, sizeof(resp));
+    err = _server_call_with_response(out_con, GUI_OP_CONNECT, NULL, 0, &resp, sizeof(resp));
     if (err) return err;
 
     // grab data
@@ -90,15 +89,15 @@ GuiResult gui_connect(GuiConnection *out_con) {
 }
 
 GuiResult gui_disconnect(GuiConnection *con) {
-    struct gui_disconnect_request req = { .client_id = con->client_id };
-    return _server_call(con, GUI_OP_DISCONNECT, &req, sizeof(req));
+    return _server_call(con, GUI_OP_DISCONNECT, NULL, 0);
 }
 
-GuiResult gui_create_surface(GuiConnection *con, uint32_t buffer_shm_id, Size size, uint32_t flags, uint32_t *out_surface_id) {
+GuiResult gui_create_surface(GuiConnection *con, uint32_t buffer_shm_id, Size size, uint32_t pitch, uint32_t flags, uint32_t *out_surface_id) {
     struct gui_create_surface_request req = {
         .shm_id = buffer_shm_id,
         .width = size.width,
         .height = size.height,
+        .pitch = pitch,
         .flags = flags,
     };
     struct gui_create_surface_response resp = { };

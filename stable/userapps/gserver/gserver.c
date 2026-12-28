@@ -166,9 +166,7 @@ void consume_and_serve_manual_requests() {
 
 // -----------------------------------------------------------------------
 
-GuiResult srv_on_connect(GuiServer *config, uint32_t client_pid, uint32_t *out_client_id) {
-    // assume we created slot and client id and stuff
-    *out_client_id = 1234;
+GuiResult srv_on_connect(GuiServer *config, uint32_t client_pid) {
     return GUI_RSLT_OK;
 }
 
@@ -178,14 +176,7 @@ GuiResult srv_get_screen_size(GuiServer *config, uint32_t *width, uint32_t *heig
     return GUI_RSLT_OK;
 }
 
-GuiResult srv_on_echo(GuiServer *config, uint32_t client_id) {
-    return GUI_RSLT_NOT_SUPPORTED;
-}
-
-GuiResult srv_on_disconnect(GuiServer *config, uint32_t client_id) {
-    // assume we stopped
-    if (client_id != 1234)
-        return GUI_RSLT_NOT_FOUND;
+GuiResult srv_on_disconnect(GuiServer *config) {
     return GUI_RSLT_OK;
 }
 

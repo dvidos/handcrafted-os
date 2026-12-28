@@ -16,30 +16,20 @@ const char *gui_op_name(GuiOp op);
 
 // --------------------------------------------------
 
-struct gui_connect_request {
-};
 struct gui_connect_response {
     int client_id;
     int screen_width;
     int screen_height;
 };
 
-
 // --------------------------------------------------
 
-
-struct gui_disconnect_request {
-    int client_id;
-};
-struct gui_disconnect_response {
-};
-
-// --------------------------------------------------
 
 struct gui_create_surface_request {
     int shm_id;
     int width;
     int height;
+    int pitch;
     int flags;
 };
 struct gui_create_surface_response {

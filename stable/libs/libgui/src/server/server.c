@@ -7,14 +7,70 @@
 #include <hcos/svc_registry.h>
 
 
-struct gui_srv_ops {
-    int      (*on_connect)(uint32_t sender_pid, const char *name);
-    size_t   (*on_echo)(uint32_t client_id, const void *in, size_t in_len, void *out, size_t out_cap);
-    int      (*on_disconnect)(uint32_t client_id);
-    int      (*on_create_surface)(uint32_t client_id, uint32_t shm_id, Size size, uint32_t pitch, uint32_t *out_surface_id);
-    int      (*on_destroy_surface)(uint32_t client_id, uint32_t surface_id);
-    int      (*on_present_surface)(uint32_t client_id, uint32_t surface_id);
-};
+
+static GuiResult _handle_op_connect(GuiServer *config, ipc_message_t *msg) {
+    if (config->ops->on_connect == NULL)
+        return GUI_RSLT_NOT_SUPPORTED;
+
+    GuiResult result = config->ops->on_connect(config, msg->header.sender);
+    if (result != GUI_RSLT_OK) return result;
+
+    uint32_t width = 0, height = 0;
+    if (config->ops->get_screen_size != NULL)
+        config->ops->get_screen_size(config, &width, &height);
+    
+    struct gui_connect_response resp = {
+        .client_id = msg->header.sender,
+        .screen_width = width,
+        .screen_height = height,
+    };
+    memcpy(msg->bytes, &resp, sizeof(resp));
+    return GUI_RSLT_OK;
+}
+
+static GuiResult _handle_op_disconnect(GuiServer *config, ipc_message_t *msg) {
+    if (config->ops->on_disconnect == NULL)
+        return GUI_RSLT_NOT_SUPPORTED;
+
+    return config->ops->on_disconnect(config, msg->header.sender);
+}
+
+static GuiResult _handle_op_create_surface(GuiServer *config, ipc_message_t *msg) {
+    if (config->ops->on_create_surface == NULL)
+        return GUI_RSLT_NOT_SUPPORTED;
+
+    struct gui_create_surface_request req;
+    memcpy(&req, msg->bytes, sizeof(struct gui_create_surface_request));
+    uint32_t surface_id = 0;
+    GuiResult result = config->ops->on_create_surface(config, msg->header.sender, req.shm_id, size_of(req.width, req.height), req.pitch, &surface_id);
+    if (result != GUI_RSLT_OK) return result;
+
+    struct gui_create_surface_response resp = {
+        .surface_id = surface_id
+    };
+    memcpy(msg->bytes, &resp, sizeof(resp));
+    return GUI_RSLT_OK;
+}
+
+static GuiResult _handle_op_present_surface(GuiServer *config, ipc_message_t *msg) {
+    if (config->ops->on_present_surface == NULL)
+        return GUI_RSLT_NOT_SUPPORTED;
+
+    struct gui_present_surface_request req;
+    memcpy(&req, msg->bytes, sizeof(struct gui_present_surface_request));
+    return config->ops->on_present_surface(config, msg->header.sender, req.surface_id);
+}
+
+static GuiResult _handle_op_destroy_surface(GuiServer *config, ipc_message_t *msg) {
+    if (config->ops->on_destroy_surface == NULL)
+        return GUI_RSLT_NOT_SUPPORTED;
+
+    struct gui_destroy_surface_request req;
+    memcpy(&req, msg->bytes, sizeof(struct gui_destroy_surface_request));
+    return config->ops->on_destroy_surface(config, msg->header.sender, req.surface_id);
+}
+
+// ------------------------------------------------------------------------------------------
 
 GuiResult gui_server_start(GuiServer *config) {
     if (config == NULL || config->ops == NULL)
@@ -29,6 +85,41 @@ GuiResult gui_server_start(GuiServer *config) {
     return GUI_RSLT_OK;
 }
 
+GuiResult gui_server_dispatch_loop(GuiServer *config) {
+    if (config == NULL || config->ops == NULL)
+        return GUI_RSLT_INVALID_ARG;
+    
+    ipc_message_t ipc;
+    GuiResult result;
+    int err;
+
+    while (!config->shutting_down) {
+        // wait for request
+        memset(&ipc, 0, sizeof(ipc_message_t));
+        err = ipc_receive(&ipc);
+        if (err) return GUI_RSLT_IPC_ERROR;
+        syslog_debug("%d=%s requested from pid %d, args [%d, %d, %d, %d, %d, %d]", ipc.msg_no, gui_op_name(ipc.msg_no), ipc.header.sender, ipc.args.n1, ipc.args.n2, ipc.args.n3, ipc.args.n4, ipc.args.n5, ipc.args.n6);
+
+        // handle request
+        result = GUI_RSLT_NOT_SUPPORTED;
+        switch (ipc.msg_no) {
+            case GUI_OP_CONNECT:         result = _handle_op_connect(config, &ipc); break;
+            case GUI_OP_DISCONNECT:      result = _handle_op_disconnect(config, &ipc); break;
+            case GUI_OP_CREATE_SURFACE:  result = _handle_op_create_surface(config, &ipc); break;
+            case GUI_OP_PRESENT_SURFACE: result = _handle_op_present_surface(config, &ipc); break;
+            case GUI_OP_DESTROY_SURFACE: result = _handle_op_destroy_surface(config, &ipc); break;
+        }
+
+        // provide reply
+        syslog_debug("Responding %d=%s to pid %d, args [ %d, %d, %d, %d, %d, %d ]", result, gui_result_name(result), ipc.header.sender, ipc.args.n1, ipc.args.n2, ipc.args.n3, ipc.args.n4, ipc.args.n5, ipc.args.n6);
+        ipc.reply_status = result;
+        err = ipc_reply(ipc.header.sender, &ipc);
+        if (err) return GUI_RSLT_IPC_ERROR;
+    }
+
+    return GUI_RSLT_OK;
+}
+
 GuiResult gui_server_stop(GuiServer *config) {
     if (config == NULL || config->ops == NULL)
         return GUI_RSLT_INVALID_ARG;
@@ -39,75 +130,6 @@ GuiResult gui_server_stop(GuiServer *config) {
     int err = svc_unregister(SVC_GUI_SERVER);
     if (err) return GUI_RSLT_CONFLICT;
     config->registered = false;
-
-    return GUI_RSLT_OK;
-}
-
-static GuiResult handle_server_request(GuiServer *config, ipc_message_t *request, ipc_message_t *response) {
-    GuiResult result = GUI_RSLT_NOT_SUPPORTED;
-    uint32_t client_id = 0, width = 0, height = 0;
-    if (request == NULL || response == NULL || request == response)
-        return GUI_RSLT_INVALID_ARG;
-    memset(response, 0, sizeof(ipc_message_t));
-
-    syslog_debug("Got %d=%s(%d, %d, %d, %d, %d, %d)", request->msg_no, gui_op_name(request->msg_no),
-        request->args.n1, request->args.n2, request->args.n3, request->args.n4, request->args.n5, request->args.n6);
-
-    switch (request->msg_no) {
-        case GUI_OP_CONNECT:
-            if (config->ops->on_connect == NULL)
-                return GUI_RSLT_NOT_SUPPORTED;
-            // response: 1=status, 2=client id, 3=width, 4=height
-            result = config->ops->on_connect(config, request->header.sender, &client_id);
-            if (config->ops->get_screen_size != NULL)
-                config->ops->get_screen_size(config, &width, &height);
-            response->args.n1 = result;
-            response->args.n2 = client_id;
-            response->args.n3 = width;
-            response->args.n4 = height;
-            break;
-
-        case GUI_OP_ECHO:
-            break;
-
-        case GUI_OP_DISCONNECT:
-            if (config->ops->on_disconnect == NULL)
-                return GUI_RSLT_NOT_SUPPORTED;
-            // request shorts: 1=client_id
-            client_id = request->args.n1;
-            result = config->ops->on_disconnect(config, client_id);
-            break;
-    }
-
-    syslog_debug("Reply (%d=%s, %d, %d, %d, %d, %d)", 
-        response->args.n1, gui_result_name(response->args.n1), 
-        response->args.n2, response->args.n3, response->args.n4, response->args.n5, response->args.n6);
-
-    return result;
-}
-
-GuiResult gui_server_dispatch_loop(GuiServer *config) {
-    if (config == NULL || config->ops == NULL)
-        return GUI_RSLT_INVALID_ARG;
-    
-    ipc_message_t request, response;
-    GuiResult result;
-    int err;
-
-    while (!config->shutting_down) {
-        // wait for request
-        memset(&request, 0, sizeof(ipc_message_t));
-        err = ipc_receive(&request);
-        if (err) return GUI_RSLT_IPC_ERROR;
-
-        // handle request
-        result = handle_server_request(config, &request, &response);
-
-        // provide reply
-        response.args.n1 = result;
-        err = ipc_reply(request.header.sender, &response);
-        if (err) return GUI_RSLT_IPC_ERROR;
-    }
 
     return GUI_RSLT_OK;
 }
