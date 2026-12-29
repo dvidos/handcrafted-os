@@ -27,6 +27,7 @@ typedef enum Alignment {
 } Alignment;
 
 static inline Rect  rect_of(int x, int y, int w, int h)        { return (Rect){ .x = x, .y = y, .width = w, .height = h }; }
+static inline Rect  rect_from(Point origin, Size size)         { return (Rect){ .x = origin.x, .y = origin.y, .width = size.width, .height = size.height }; }
 static inline Rect  rect_zero()                                { return (Rect){ .x = 0, .y = 0, .width = 0, .height = 0 }; }
 static inline Rect  rect_with(Point p, Size s)                 { return (Rect){ .x = p.x, .y = p.y, .width = s.width, .height = s.height }; }
 static inline Rect  rect_move(Rect r, int dx, int dy)          { return (Rect){ .x = r.x + dx, .y = r.y + dy, .width = r.width, .height = r.height }; }
@@ -34,8 +35,9 @@ static inline Rect  rect_reposition(Rect r, Point origin)      { return (Rect){ 
 static inline Rect  rect_grow(Rect r, int dx, int dy)          { return (Rect){ .x = r.x, .y = r.y, .width = r.width + dx, .height = r.height + dy }; }
 static inline Rect  rect_to_local(Rect r, Rect container)      { return (Rect){ .x = r.x - container.x, .y = r.y - container.y, .width = r.width, .height = r.height }; }
 static inline Rect  rect_to_global(Rect r, Rect container)     { return (Rect){ .x = r.x + container.x, .y = r.y + container.y, .width = r.width, .height = r.height }; }
-static inline Point rect_origin(Rect r)                        { return (Point){ .x = r.x, .y = r.y}; }
-static inline Size  rect_size(Rect r)                          { return (Size){ .width = r.width, .height = r.height}; }
+static inline Point rect_origin(Rect r)                        { return (Point){ .x = r.x, .y = r.y }; }
+static inline Point rect_distance(Rect a, Rect b)              { return (Point){ .x = a.x - b.x, .y = a.y - b.y }; }
+static inline Size  rect_size(Rect r)                          { return (Size){ .width = r.width, .height = r.height }; }
               Rect  rect_intersection(Rect a, Rect b);
               Rect  rect_union(Rect a, Rect b);
               Rect  rect_crop(Rect a, Rect viewport);

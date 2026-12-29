@@ -111,7 +111,7 @@ Surface *surface_list_hit_test(SurfaceList *list, Point p) {
     for (Surface *s = list->top; s != NULL; s = s->lower) {
         if (s->flags & SURF_PASSTHROUGH)
             continue;
-        if (rect_contains(s->bounds, p))
+        if (rect_contains(s->screen_bounds, p))
             return s;
     }
     return NULL;

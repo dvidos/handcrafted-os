@@ -9,7 +9,7 @@ int shm_destroy(uint32_t id) {
     return syscall(SYS_SHM_DESTROY, id, 0, 0, 0, 0);
 }
 
-void *shm_map(uint32_t id, uint32_t flags) {
+void *shm_map(uint32_t id, uint32_t flags) { // flags is SHM_FLAGS_xxx
     uintptr_t vaddr = 0;
     int err = syscall(SYS_SHM_MAP, id, flags, (int)&vaddr, 0, 0);
     if (err) return 0;

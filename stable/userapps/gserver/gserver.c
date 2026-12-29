@@ -14,6 +14,7 @@
 #include <hcos/ipc.h>
 #include <hcos/shmem.h>
 #include <assert.h>
+#include "surface.h"
 
 // ----------------------------------------------------------------
 
@@ -23,10 +24,15 @@ struct fb {
     int height;
     int bpp;
     int pitch;
-    uint8_t *buffer;
+
+    GBuffer *backing_buffer;
+    GDrawing *backing_drawing;
+    // uint8_t *buffer;
     size_t buffer_size;
 };
 struct fb fb;
+
+Surface surface;
 
 
 void initialize_framebuffer_values() {
@@ -49,16 +55,23 @@ void initialize_framebuffer_values() {
     fb.bpp = fb_info.bpp;
 
     // 1024 x 768 x 32bpp = 3MB. Pitch was reported as 4096 (same as 1024 x (32bpp / 8)).
-    fb.buffer_size = fb.pitch * fb.height;
-    fb.buffer = malloc(fb.buffer_size);
-    if (fb.buffer == NULL) {
+    // fb.buffer_size = fb.pitch * fb.height;
+    // fb.buffer = malloc(fb.buffer_size);
+    // if (fb.buffer == NULL) {
+    //     syslog_error("Failed acquiring work buffer for framebuffer");
+    //     exit(1);
+    // }
+    fb.backing_buffer = create_gbuffer_in_heap(fb.width, fb.height);
+    if (fb.backing_buffer == NULL) {
         syslog_error("Failed acquiring work buffer for framebuffer");
         exit(1);
     }
+    fb.backing_drawing = create_drawing_object(fb.backing_buffer);
 }
 
-void present_buffer_on_screen() {
-    memcpy(fb.hardware_address, fb.buffer, fb.buffer_size);
+void present_backing_buffer_on_screen() {
+    // this should be smart, based on dirty rectangles...
+    memcpy(fb.hardware_address, fb.backing_buffer->pixels, fb.height * fb.width * 4);
 }
 
 // ---------------------------------------------------------
@@ -72,12 +85,14 @@ void draw_colorful_background() {
             float x_normalized = (float)x / (fb.width - 1);
             float y_normalized = (float)y / (fb.height - 1);
 
-            unsigned char r = (unsigned char)(255 * (1.0f - x_normalized));
-            unsigned char b = (unsigned char)(255 * (1.0f - y_normalized));
-            unsigned char g = (unsigned char)(255 * (x_normalized + y_normalized) / 2.0f);
-            unsigned char a = 255; // Alpha: fully opaque
+            uint8_t r = (uint8_t)(255 * (1.0f - x_normalized));
+            uint8_t b = (uint8_t)(255 * (1.0f - y_normalized));
+            uint8_t g = (uint8_t)(255 * (x_normalized + y_normalized) / 2.0f);
+            uint8_t a = 255; // Alpha: fully opaque
 
-            unsigned char *pixel = fb.buffer + (y * fb.width + x) * 4;
+            // uint8_t *pixel = fb.buffer + (y * fb.width + x) * 4;
+            uint8_t *pixel = (uint8_t *)gbuffer_pixel_at(fb.backing_buffer, x, y);
+
             pixel[0] = r;
             pixel[1] = g;
             pixel[2] = b;
@@ -85,7 +100,7 @@ void draw_colorful_background() {
         }
     }
 
-    present_buffer_on_screen(&fb);
+    present_backing_buffer_on_screen(&fb);
 }
 
 void register_as_graphics_server() {
@@ -111,9 +126,10 @@ void show_shared_buffer(uint32_t mid) {
         size_t dst_off = (size_t)(dst_y + y) * (size_t)fb.pitch + (size_t)dst_x * (size_t)bytes_per_pixel;
         if (dst_off + row_bytes > fb.buffer_size) break;
         const uint8_t *src = addr + (size_t)y * row_bytes;
-        memcpy(fb.buffer + dst_off, src, row_bytes);
+        // memcpy(fb.buffer + dst_off, src, row_bytes);
+        memcpy(gbuffer_pixel_at(fb.backing_buffer, dst_x, y), src, row_bytes);
     }
-    present_buffer_on_screen();
+    present_backing_buffer_on_screen();
     shm_unmap(addr);
 }
 
@@ -166,25 +182,68 @@ void consume_and_serve_manual_requests() {
 
 // -----------------------------------------------------------------------
 
-GuiResult srv_on_connect(GuiServer *config, uint32_t client_pid) {
+static GuiResult srv_on_connect(GuiServer *config, uint32_t client_pid) {
     return GUI_RSLT_OK;
 }
 
-GuiResult srv_get_screen_size(GuiServer *config, uint32_t *width, uint32_t *height) {
+static GuiResult srv_get_screen_size(GuiServer *config, uint32_t *width, uint32_t *height) {
     *width = fb.width;
     *height = fb.height;
     return GUI_RSLT_OK;
 }
 
-GuiResult srv_on_disconnect(GuiServer *config) {
+static GuiResult srv_on_disconnect(GuiServer *config, uint32_t client_pid) {
     return GUI_RSLT_OK;
 }
 
+static GuiResult srv_on_create_surface(GuiServer *config, uint32_t client_pid, uint32_t shm_id, Size size, uint32_t pitch, uint32_t *out_surface_id) {
+
+    surface.id = client_pid;
+    surface.screen_pos = point_of(fb.width / 2 - size.width / 2, fb.height / 2 - size.height / 2); // set a placement strategy at some point.
+    surface.size = size;
+    surface.id = 321;
+    
+    surface.shmem_id = shm_id;
+    surface.buffer = create_gbuffer_from_shmem(shm_id, size.width, size.height, pitch);
+    surface.drawing = create_drawing_object(surface.buffer);
+    
+    *out_surface_id = surface.id;
+    return GUI_RSLT_OK;
+}
+
+static GuiResult srv_on_present_surface(GuiServer *config, uint32_t client_pid, uint32_t surface_id) {
+    // assume we found surface by lookup
+
+    // at some point we'll just copy damaged rects
+    fb.backing_drawing->ops->blit_copy(
+        fb.backing_drawing,
+        surface.buffer,
+        rect_from(point_zero(), surface.size),
+        surface.screen_pos
+    );
+    present_backing_buffer_on_screen();
+
+    // blit surface onto main buffer
+    return GUI_RSLT_OK;
+}
+
+static GuiResult srv_on_destroy_surface(GuiServer *config, uint32_t client_pid, uint32_t surface_id) {
+    // assume we found surface by lookup
+    surface.drawing->ops->destroy(surface.drawing);
+    gbuffer_destroy(surface.buffer);
+
+    return GUI_RSLT_OK;
+}
+
+// ---------------------------------------------------------
 
 static GuiServerOps static_server_ops = {
     .on_connect = srv_on_connect,
     .get_screen_size = srv_get_screen_size,
     .on_disconnect = srv_on_disconnect,
+    .on_create_surface = srv_on_create_surface,
+    .on_present_surface = srv_on_present_surface,
+    .on_destroy_surface = srv_on_destroy_surface,
 };
 
 // -----------------------------------------------------------------------

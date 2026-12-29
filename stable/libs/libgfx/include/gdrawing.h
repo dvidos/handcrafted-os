@@ -25,13 +25,15 @@ struct GDrawingOps {
     void (*rect)(GDrawing *d, Rect area);
     void (*border)(GDrawing *d, Rect area);
 
-    // void (*blit_copy)(GDrawing *d);
-    // void (*blit_blend)(GDrawing *d);
-    // void (*blit_scaled)(GDrawing *d);
+    void (*blit_copy)(GDrawing *d, const GBuffer *src, Rect src_rect, Point dst_pos);
+    void (*blit_blend)(GDrawing *d, const GBuffer *src, Rect src_rect, Point dst_pos);
+    // void (*blit_scaled)(GDrawing *d, const GBuffer *src, Rect src_rect, Rect dst_rect);
 
     // // uses primitive internal font for now
     // void (*measure_basic_text)(GDrawing *d, const char *text, int *width);
     // void (*draw_basic_text)(GDrawing *d, const char *text);
+
+    void(*destroy)(GDrawing *d);
 };
 
 

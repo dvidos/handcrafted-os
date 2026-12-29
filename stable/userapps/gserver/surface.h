@@ -1,5 +1,7 @@
 #pragma once
 #include <gfx/rect.h>
+#include <gfx/gbuffer.h>
+#include <gfx/gdrawing.h>
 #include <gui/server.h>
 
 typedef struct Surface Surface;
@@ -8,10 +10,13 @@ typedef enum SurfaceLayer SurfaceLayer;
 
 struct Surface {
     int id;
-    int width;
-    int height;
     int flags;  // e.g. OPAQUE, PASSTHROUGH, etc
-    Rect bounds;
+    Point screen_pos;
+    Size size;
+
+    int shmem_id;
+    GBuffer *buffer;
+    GDrawing *drawing;
 
     Surface *lower;
     Surface *upper;

@@ -2,6 +2,9 @@
 #include "../include/color.h"
 
 
+typedef void span_copier_func(void *target, void *source, uint32_t word_count);
+
+
 static inline void span_fill32(void *addr, Color value, uint32_t word_count) {
     Color *p = addr;
     while (word_count-- > 0) *p++ = value;

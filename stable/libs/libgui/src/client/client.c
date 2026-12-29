@@ -17,11 +17,11 @@ static GuiResult _server_call_with_response(GuiConnection *con, GuiOp op, const 
     if (con->server_pid == 0) return GUI_RSLT_NO_SERVER;
 
     if (req_size > IPC_BYTES_SIZE) {
-        syslog_error("Request size of op code %s (%d) is %d, larger than allowed size of %d", gui_op_name(op), op, req_size, IPC_BYTES_SIZE);
+        syslog_error("Request size of op code %d=%s is %d, larger than allowed size of %d", op, gui_op_name(op), req_size, IPC_BYTES_SIZE);
         return GUI_RSLT_INVALID_ARG;
     }
     if (resp_size > IPC_BYTES_SIZE) {
-        syslog_error("Response size of op code %s (%d) is %d, larger than allowed size of %d", gui_op_name(op), op, resp_size, IPC_BYTES_SIZE);
+        syslog_error("Response size of op code %d=%s is %d, larger than allowed size of %d", op, gui_op_name(op), resp_size, IPC_BYTES_SIZE);
         return GUI_RSLT_INVALID_ARG;
     }
     if (req_size  > 0 && req  == NULL) return GUI_RSLT_INVALID_ARG;
@@ -38,7 +38,7 @@ static GuiResult _server_call_with_response(GuiConnection *con, GuiOp op, const 
     GuiResult result = ipc_err ? GUI_RSLT_IPC_ERROR : msg.reply_status;
     
     if (con->debug_comms)
-        syslog_debug("gui client -> %s (%d) -> server -> %s (%d)", gui_op_name(op), op, gui_result_name(result), result);
+        syslog_debug("gui client: %d=%s --> gui server: %d=%s", op, gui_op_name(op), result, gui_result_name(result));
 
     if (resp != NULL && result == GUI_RSLT_OK)
         memcpy(resp, msg.bytes, resp_size);

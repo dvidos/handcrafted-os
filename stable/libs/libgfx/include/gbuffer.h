@@ -36,5 +36,5 @@ GBuffer *create_gbuffer_using_external_mem(int width, int height, void *buffer, 
 
 // for simplicity and speed, we don't export a vtable, but functions
 void gbuffer_destroy(GBuffer *gb);
-static inline uint32_t *gbuffer_pixel_at(GBuffer *gb, int x, int y) { return (uint32_t *)(gb->pixels + ((uint32_t)y * gb->stride) + ((uint32_t)x << 2)); }
+static inline uint32_t *gbuffer_pixel_at(const GBuffer *gb, int x, int y) { return (uint32_t *)(gb->pixels + ((uint32_t)y * gb->stride) + ((uint32_t)x << 2)); }
 

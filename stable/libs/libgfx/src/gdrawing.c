@@ -16,23 +16,28 @@ struct GDrawingData {
 };
 
 static void gd_set_color(GDrawing *d, Color color) {
+    if (d == NULL) return;
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
     data->color = color;
 }
 static void gd_set_clip(GDrawing *d, Rect clip) {
+    if (d == NULL) return;
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
     data->clip = rect_intersection(clip, data->buffer_bounds);
 }
 static void gd_set_origin(GDrawing *d, Point origin) {
+    if (d == NULL) return;
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
     data->origin = origin;
 }
 static void gd_set_thickness(GDrawing *d, uint32_t thickness) {
+    if (d == NULL) return;
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
     data->thickness = thickness;
 }
 
 static void gd_fill(GDrawing *d) {
+    if (d == NULL) return;
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
 
     // actually we should fill the intersection of buffer and clip, hence the clip
@@ -43,6 +48,7 @@ static void gd_fill(GDrawing *d) {
 }
 
 static void gd_rect(GDrawing *d, Rect area) {
+    if (d == NULL) return;
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
 
     Rect paintable = rect_intersection(rect_reposition(area, data->origin), data->clip);
@@ -56,6 +62,7 @@ static void gd_rect(GDrawing *d, Rect area) {
 }
 
 static void gd_border(GDrawing *d, Rect area) {
+    if (d == NULL) return;
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
 
     // reposition
@@ -81,6 +88,74 @@ static void gd_border(GDrawing *d, Rect area) {
     }
 }
 
+// -----------------------------------------------------------------------------
+
+typedef struct {
+    Point src_start;
+    Point dst_start;
+    Size size;
+    bool valid;
+} BlitPlan;
+
+static BlitPlan _prepare_blit_plan(const GBuffer *src, Rect src_rect, const GDrawingData *data, Point dst_pos) {
+    BlitPlan plan = { .valid = false };
+    if (src == NULL || data == NULL)
+        return plan;
+
+    Rect src_bounds = rect_of(0, 0, src->width, src->height);
+    Rect src_valid = rect_intersection(src_rect, src_bounds);
+    if (rect_is_empty(src_valid))
+        return plan;
+
+    Point src_delta = rect_distance(src_valid, src_rect);
+    Point dst_origin = point_reposition(point_reposition(dst_pos, data->origin), src_delta);
+    Rect dst_candidate = rect_from(dst_origin, rect_size(src_valid));
+
+    Rect dst_valid = rect_intersection(rect_intersection(dst_candidate, data->buffer_bounds), data->clip);
+    if (rect_is_empty(dst_valid))
+        return plan;
+
+    Point dst_delta = rect_distance(dst_valid, dst_candidate);
+    plan.src_start = point_reposition(rect_origin(src_valid), dst_delta);
+    plan.dst_start = rect_origin(dst_valid);
+    plan.size = rect_size(dst_valid);
+    plan.valid = true;
+    return plan;
+}
+
+static void _do_blit_operation(GDrawing *d, const GBuffer *src, Rect src_rect, Point dst_pos, span_copier_func span_copier) {
+    if (d == NULL || src == NULL || span_copier == NULL)
+        return;
+
+    const GDrawingData *data = (const GDrawingData *)(((const char *)d) + sizeof(GDrawing));
+    BlitPlan plan = _prepare_blit_plan(src, src_rect, data, dst_pos);
+    if (!plan.valid)
+        return;
+
+    for (uint32_t dy = 0; dy < (uint32_t)plan.size.height; dy++) {
+        void *src_span = gbuffer_pixel_at(src, plan.src_start.x, plan.src_start.y + (int)dy);
+        void *dst_span = gbuffer_pixel_at(data->buffer, plan.dst_start.x, plan.dst_start.y + (int)dy);
+        span_copier(dst_span, src_span, (uint32_t)plan.size.width);
+    }
+}
+
+static void gd_blit_copy(GDrawing *d, const GBuffer *src, Rect src_rect, Point dst_pos) {
+    _do_blit_operation(d, src, src_rect, dst_pos, span_copy32);
+}
+
+static void gd_blit_blend(GDrawing *d, const GBuffer *src, Rect src_rect, Point dst_pos) {
+    _do_blit_operation(d, src, src_rect, dst_pos, span_blend32);
+}
+
+// ------------------------------------------------------------------------
+
+static void gd_destroy(GDrawing *d) {
+    if (d != NULL)
+        free(d);
+}
+
+// ---------------------------------------------------------------------------------
+
 static GDrawingOps static_ops = {
     .set_color = gd_set_color,
     .set_origin = gd_set_origin,
@@ -90,6 +165,10 @@ static GDrawingOps static_ops = {
     .fill = gd_fill,
     .rect = gd_rect,
     .border = gd_border,
+    .blit_copy = gd_blit_copy,
+    .blit_blend = gd_blit_blend,
+
+    .destroy = gd_destroy,
 };
 
 GDrawing *create_drawing_object(GBuffer *buffer) {

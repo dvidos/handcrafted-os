@@ -123,19 +123,55 @@ void server_raw_ipc_demo() {
     chk(err, "destroying shared memory");
 }
 
+void create_our_drawing(GBuffer **buffer, GDrawing **drawing) {
+
+    GBuffer *gb = create_gbuffer_for_sharing(256, 256);
+    if (gb == NULL) syslog_error("Failed creating gbuffer object");
+    GDrawing *gd = create_drawing_object(gb);
+    gd->ops->fill(gd);
+    
+    gd->ops->set_color(gd, color_palette_tango_dark_gray());
+    gd->ops->fill(gd);
+    gd->ops->set_color(gd, color_palette_tango_green());
+    gd->ops->rect(gd, rect_of(10, 10, 50, 100));
+    gd->ops->set_color(gd, color_palette_tango_bright_green());
+    gd->ops->set_thickness(gd, 5);
+    gd->ops->border(gd, rect_of(40, 30, 75, 100));
+
+    *buffer = gb;
+    *drawing = gd;
+}
+
+
 void server_gui_lib_demo() {
     GuiConnection con;
     GuiResult res;
 
     con.debug_comms = true;
     res = gui_connect(&con);
-    if (res != GUI_RSLT_OK) { syslog_info("gui_connect() -> %d", res); return; }
+    chk(res, "connecting");
     
+    GBuffer *buff;
+    GDrawing *draw;
+    create_our_drawing(&buff, &draw);
 
-    // we need to create a new surface, so shm, gbuffer etc.
+    uint32_t surf_id;
+    res = gui_create_surface(&con,
+        buff->shm_id,
+        size_of(buff->width, buff->height),
+        buff->stride,
+        SURF_LAYER_NORMAL,
+        &surf_id);
+    chk(res, "creating surface");
+
+    res = gui_present_surface(&con, surf_id);
+    chk(res, "presenting surface");
+
+    res = gui_destroy_surface(&con, surf_id);
+    chk(res, "destroying surface");
 
     res = gui_disconnect(&con);
-    if (res != GUI_RSLT_OK) { syslog_info("gui_disconnect() -> %d", res); return; }
+    chk(res, "disconnecting");
 }
 
 int main(int argc, char *argv[]) {
