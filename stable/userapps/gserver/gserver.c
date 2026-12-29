@@ -103,83 +103,6 @@ void draw_colorful_background() {
     present_backing_buffer_on_screen(&fb);
 }
 
-void register_as_graphics_server() {
-    syslog_info("Registering as graphics server, my pid is %d", getpid());
-    int err = svc_register_as(SVC_GUI_SERVER);
-    if (err) {
-        syslog_error("Error %d registering as graphics server", err);
-        sleep(10);
-    }
-}
-
-void show_shared_buffer(uint32_t mid) {
-    syslog_info("Mapping shm %d to see what will happen!", mid);
-    uint8_t *addr = shm_map(mid, SHM_FLAGS_READ);
-    syslog_info("Mapped at address 0x%x", addr);
-    //syslog_hex_debug(addr, 64, addr);
-    const int src_w = 256, src_h = 256;
-    const int dst_x = 200, dst_y = 100;
-    const int bytes_per_pixel = fb.bpp / 8;
-    const size_t row_bytes = (size_t)src_w * (size_t)bytes_per_pixel;
-
-    for (int y = 0; y < src_h; y++) {
-        size_t dst_off = (size_t)(dst_y + y) * (size_t)fb.pitch + (size_t)dst_x * (size_t)bytes_per_pixel;
-        if (dst_off + row_bytes > fb.buffer_size) break;
-        const uint8_t *src = addr + (size_t)y * row_bytes;
-        // memcpy(fb.buffer + dst_off, src, row_bytes);
-        memcpy(gbuffer_pixel_at(fb.backing_buffer, dst_x, y), src, row_bytes);
-    }
-    present_backing_buffer_on_screen();
-    shm_unmap(addr);
-}
-
-void handle_request(const ipc_message_t *request, ipc_message_t *response) {
-    assert(request != NULL);
-    assert(response != NULL);
-    assert(request != response);
-    memset(response, 0, sizeof(ipc_message_t));
-
-    if (request->msg_no == 666) {
-        // this is to draw the buffer from the shared memory
-        show_shared_buffer(request->args.n1);
-    } else {
-        // all others, echo test
-        response->msg_no = request->msg_no + 1;
-    }
-}
-
-void consume_and_serve_manual_requests() {
-    ipc_message_t request;
-    ipc_message_t response;
-    int err;
-
-    while (true) {
-        syslog_info("Waiting for IPC message");
-        err = ipc_receive(&request);
-        if (err) {
-            syslog_warn("Error %d waiting for IPC message, retrying", err);
-            continue;
-        }
-
-        bool wants_reply = request.header.flags & IHF_NEEDS_REPLY;
-        syslog_info("Got message: sender=%u, reply=%u, msg=%u", request.header.sender, wants_reply ? 1 : 0, request.msg_no);
-        handle_request(&request, &response);
-
-        if (wants_reply) {
-            syslog_warn("Sending reply to message");
-            err = ipc_reply(request.header.sender, &response);
-            if (err)
-                syslog_warn("Error %d replying to IPC message", err);
-        } else {
-            // maybe they don't want reply at all, maybe it's fire and forget...
-            syslog_warn("Sending message to pid=%d", request.header.sender);
-            err = ipc_send(request.header.sender, &response);
-            if (err)
-                syslog_warn("Error %d sending IPC message", err);
-        }
-    }
-}
-
 // -----------------------------------------------------------------------
 
 static GuiResult srv_on_connect(GuiServer *config, uint32_t client_pid) {
@@ -270,10 +193,6 @@ int main(int argc, char *argv[]) {
 
     initialize_framebuffer_values(&fb);
     draw_colorful_background(&fb);
-
-    // register_as_graphics_server();
-    // consume_and_serve_manual_requests();
-
     run_gserver_through_libgui();
     
     return 0;
