@@ -31,10 +31,10 @@ static const AuxAllocatorOps allocator_ops = {
 };
 
 static AuxAllocator allocator = {
-    .vtable = &allocator_ops,
+    .ops = &allocator_ops,
     .ctx = NULL
 };
 
-AuxAllocator *create_aux_allocator(void) {
+AuxAllocator *aux_default_allocator(void) {
     return &allocator;
 }
