@@ -6,7 +6,7 @@ EMU := qemu-system-i386
 include config.inc.mk
 
 
-.PHONY: tools stage1 stage2 kernel libs userapps rootfs
+.PHONY: headers tools stage1 stage2 kernel libs userapps rootfs
 
 
 default: image
@@ -38,10 +38,22 @@ kernel:
 # as each lib builds on top of others (e.g. libs) 
 # we need to build and move them to rootfs/usr/include in sequence
 
+headers: 
+	make -C kernel      install_headers
+	make -C libs/libc   install_headers
+	make -C libs/libaux install_headers
+	make -C libs/libgfx install_headers
+	make -C libs/libgui install_headers
+
 libc:
 	make -C libs/libc
 	make -C libs/libc install
 	make -C libs/libc install_headers
+
+libaux:
+	make -C libs/libaux
+	make -C libs/libaux install
+	make -C libs/libaux install_headers
 
 libgfx:
 	make -C libs/libgfx
@@ -63,7 +75,7 @@ tools:
 rootfs:
 	tools/make-root-fs.sh
 
-image: rootfs stage1 stage2 kernel libc libgfx libgui userapps tools
+image: rootfs stage1 stage2 kernel libc libaux libgfx libgui userapps tools
 	tools/make-os-img.sh
 
 run: run-sata

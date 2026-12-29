@@ -3,6 +3,7 @@ include ../config.inc.mk
 
 SUBDIRS := \
 	libc \
+	libaux \
 	libgfx \
 	libgui
 

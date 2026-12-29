@@ -12,16 +12,16 @@
     * ~~expose them via libc~~
   * ~~IPC for the control plane~~
     * ~~functions already exist, expose ipc_xxx() from libc~~
-  * Shared memory for the data plane
-    * proc_shm() functions, shm_id per process, translated from the sending pid to the receiving.
-    * expose them via libc
-  * Protocol to bring things together
-    * gserver registers itself, mallocs the main buffer that will use for fast bliting.
-    * gdemo grabs the pid and sends a message to server: MSG_SURFACE_CREATE
-    * the server creates and maps shm buffer, replies the shm_id to client.
-    * gdemo receives shm_id, maps to its own virtual address space
-    * At some point, gdemo draws on the buffer, calls gserver:MSG_SURFACE_COMMIT with full dirty rect
-    * gserver validates, blits into the buffer, then onto framebuffer, and replies.
+  * ~~Shared memory for the data plane~~
+    * ~~proc_shm() functions, shm_id per process, translated from the sending pid to the receiving.~~
+    * ~~expose them via libc~~
+  * ~~Protocol to bring things together~~
+    * ~~gserver registers itself, mallocs the main buffer that will use for fast bliting.~~
+    * ~~gdemo grabs the pid and sends a message to server: MSG_SURFACE_CREATE~~
+    * the ~~server creates and maps shm buffer, replies the shm_id to client.~~
+    * ~~gdemo receives shm_id, maps to its own virtual address space~~
+    * ~~At some point, gdemo draws on the buffer, calls gserver:MSG_SURFACE_COMMIT with full dirty rect~~
+    * ~~gserver validates, blits into the buffer, then onto framebuffer, and replies.~~
     * upon exiting, gdemo notifies server MSG_SURFACE_DESTROY, unmaps the shared memory, destroys own id
     * gserver unmaps and destroys client's surface / shared memory.
     * on exit, gserver and unregisters the service (though this is not happening...)
