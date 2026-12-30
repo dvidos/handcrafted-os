@@ -2,6 +2,7 @@
 #include "gbuffer.h"
 #include "rect.h"
 #include "color.h"
+#include "bitmap_font.h"
 
 
 /// @brief Drawing object, using a GBuffer, holding clipping and other info
@@ -17,6 +18,8 @@ struct GDrawingOps {
     void (*set_origin)(GDrawing *d, Point origin);
     void (*set_clip)(GDrawing *d, Rect clip);
     void (*set_thickness)(GDrawing *d, uint32_t thickness);
+    void (*set_font)(GDrawing *d, GBitmapFont *font);
+    void (*move_origin)(GDrawing *d, Point delta);
 
     // void (*push_state)(GDrawing *d);
     // void (*pop_state)(GDrawing *d);
@@ -29,9 +32,7 @@ struct GDrawingOps {
     void (*blit_blend)(GDrawing *d, const GBuffer *src, Rect src_rect, Point dst_pos);
     // void (*blit_scaled)(GDrawing *d, const GBuffer *src, Rect src_rect, Rect dst_rect);
 
-    // // uses primitive internal font for now
-    // void (*measure_basic_text)(GDrawing *d, const char *text, int *width);
-    // void (*draw_basic_text)(GDrawing *d, const char *text);
+    void (*draw_text)(GDrawing *d, const char *text);
 
     void(*destroy)(GDrawing *d);
 };

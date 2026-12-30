@@ -1,5 +1,6 @@
 #include "libgfx_internal.h"
 #include "../include/gdrawing.h"
+#include "../include/bitmap_font.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,6 +14,7 @@ struct GDrawingData {
     Rect clip;
     Color color;
     uint32_t thickness;
+    GBitmapFont *font;
 };
 
 static void gd_set_color(GDrawing *d, Color color) {
@@ -30,10 +32,20 @@ static void gd_set_origin(GDrawing *d, Point origin) {
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
     data->origin = origin;
 }
+static void gd_move_origin(GDrawing *d, Point delta) {
+    if (d == NULL) return;
+    GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
+    data->origin = point_reposition(data->origin, delta);
+}
 static void gd_set_thickness(GDrawing *d, uint32_t thickness) {
     if (d == NULL) return;
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
     data->thickness = thickness;
+}
+static void gd_set_font(GDrawing *d, GBitmapFont *font) {
+    if (d == NULL) return;
+    GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
+    data->font = font;
 }
 
 static void gd_fill(GDrawing *d) {
@@ -149,6 +161,107 @@ static void gd_blit_blend(GDrawing *d, const GBuffer *src, Rect src_rect, Point 
 
 // ------------------------------------------------------------------------
 
+typedef void glyph_drawing_func(const GDrawingData *data, const GBitmapGlyph *glyph, Point origin, Rect clip);
+
+static void draw_glyph_1bpp_clipped(const GDrawingData *data, const GBitmapGlyph *glyph, Point origin, Rect clip) {
+    int clip_x_end = clip.x + clip.width, clip_y_end = clip.y + clip.height;
+    Color buffer[256]; // Guard or heap-allocate if clip.width > 256.
+
+    for (int y = clip.y; y < clip_y_end; y++) {
+        uint16_t row = (uint16_t)(y - origin.y);
+        size_t row_bits = (size_t)row * glyph->width;
+
+        for (int x = clip.x; x < clip_x_end; x++) {
+            uint16_t col = x - origin.x;
+            size_t bit_no = glyph->offset * 8 + row_bits + col;
+            uint8_t byte = data->font->pixels[bit_no / 8];
+            uint8_t mask = (0x80u >> (bit_no % 8));
+            buffer[x - clip.x] = (byte & mask) ? data->color : 0;
+        }
+
+        uint32_t *dst = gbuffer_pixel_at(data->buffer, clip.x, y);
+        span_blend32(dst, buffer, clip.width);
+    }
+}
+
+static void draw_glyph_8bpp_clipped(const GDrawingData *data, const GBitmapGlyph *glyph, Point origin, Rect clip) {
+    int clip_x_end = clip.x + clip.width, clip_y_end = clip.y + clip.height;
+    Color buffer[256]; // Guard or heap-allocate if clip.width > 256.
+    uint8_t base_alpha = color_a(data->color >> 24);
+
+    for (int y = clip.y; y < clip_y_end; y++) {
+        uint16_t row = (uint16_t)(y - origin.y);
+        const uint8_t *glyph_data = data->font->pixels + glyph->offset + (size_t)row * glyph->width;
+
+        for (int x = clip.x; x < clip_x_end; x++) {
+            uint8_t pixel_coverage = glyph_data[x - origin.x]; // 0=trans, 255=color
+            uint8_t pixel_alpha = (uint8_t)(((uint16_t)pixel_coverage * base_alpha + 127u) / 255u);
+            buffer[x - clip.x] = pixel_coverage ? color_with_alpha(pixel_alpha, data->color) : 0;
+        }
+
+        uint32_t *dst = gbuffer_pixel_at(data->buffer, clip.x, y);
+        span_blend32(dst, buffer, clip.width);
+    }
+}
+
+static void gd_draw_text(GDrawing *d, const char *text) {
+    // use origin, clip, font, color.
+    if (d == NULL || text == NULL)
+        return;
+    const GDrawingData *data = (const GDrawingData *)(((const char *)d) + sizeof(GDrawing));
+    if (data->font == NULL)
+        return;
+    
+    // find drawing function
+    glyph_drawing_func *draw_glyph_clipped = NULL;
+    if      (data->font->bpp == 1) draw_glyph_clipped = draw_glyph_1bpp_clipped;
+    else if (data->font->bpp == 9) draw_glyph_clipped = draw_glyph_8bpp_clipped;
+    else return; // not supported
+
+    // see if completely out of clip
+    Size text_size = size_zero();
+    gfx_bitmap_font_measure_string(data->font, text, &text_size);
+    Rect text_rect = rect_from(data->origin, text_size);
+    Rect text_clipped = rect_intersection(text_rect, data->buffer_bounds);
+    text_clipped = rect_intersection(text_clipped, data->clip);
+    if (rect_is_empty(text_clipped))
+        return;
+
+    // - tracking curr_point.x and baseline_y in the loop
+    // - glyph_origin will be the tracking, after adding bearings
+    // - glyph_clipped will be from the glyph dimensions
+
+    Point curr_point = data->origin;
+    int baseline_y = curr_point.y + data->font->ascent;
+    for (const char *p = (const char *)text; *p; p++) {
+        char c = *p;
+        if (c == '\n') {
+            curr_point.x = data->origin.x;
+            baseline_y += data->font->line_height;
+            continue;
+        }
+        if (c == '\r')
+            continue;
+        
+        const GBitmapGlyph *glyph = gfx_bitmap_font_find_glyph(data->font, c);
+        if (glyph == NULL)
+            continue;
+
+        Point glyph_origin = point_of(curr_point.x + glyph->bearing_x, baseline_y - glyph->bearing_y);
+        Rect glyph_rect = rect_from(glyph_origin, size_of(glyph->width, glyph->height));
+        Rect glyph_clipped = rect_intersection(glyph_rect, text_clipped);
+        if (!rect_is_empty(glyph_clipped)) {
+            draw_glyph_clipped(data, glyph, glyph_origin, glyph_clipped);
+        }
+
+        // should advance even if clipped (think text left of clip area)
+        curr_point.x += glyph->advance; 
+    }
+}
+
+
+// ------------------------------------------------------------------------
+
 static void gd_destroy(GDrawing *d) {
     if (d != NULL)
         free(d);
@@ -161,12 +274,15 @@ static GDrawingOps static_ops = {
     .set_origin = gd_set_origin,
     .set_clip = gd_set_clip,
     .set_thickness = gd_set_thickness,
+    .set_font = gd_set_font,
+    .move_origin = gd_move_origin,
 
     .fill = gd_fill,
     .rect = gd_rect,
     .border = gd_border,
     .blit_copy = gd_blit_copy,
     .blit_blend = gd_blit_blend,
+    .draw_text = gd_draw_text,
 
     .destroy = gd_destroy,
 };
