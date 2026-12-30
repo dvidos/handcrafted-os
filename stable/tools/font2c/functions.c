@@ -75,125 +75,151 @@ static uint8_t clamp_u8_from_int(int v)      { if (v <    0) return    0; if (v 
 static int8_t  clamp_i8_from_int(int v)      { if (v < -128) return -128; if (v > 127) return 127; return (int8_t)v; }
 static uint8_t clamp_u8_from_u32(uint32_t v) { return (v > 255u) ? 255u : (uint8_t)v; }
 
-int emit_strike_out(const stbtt_fontinfo *info, const char *prefix, int px, uint32_t first_cp, uint32_t glyph_count, FILE *stream) {
-    float scale = stbtt_ScaleForPixelHeight(info, (float)px);
+struct font_work_data {
+    const stbtt_fontinfo *info;
+    float scale;
+    int bpp;
+    uint32_t first_cp;
+    size_t pixel_len;
+    size_t pixel_cap;
+    uint8_t *pixels;
+    GBitmapGlyph *glyphs;
+    uint32_t glyph_count;
+    int ascent;
+    int descent;
+    int line_h;
+};
 
-    int ascent_i = 0, descent_i = 0, line_gap_i = 0;
-    stbtt_GetFontVMetrics(info, &ascent_i, &descent_i, &line_gap_i);
-    int ascent  = (int)(ascent_i * scale + 0.5f);
-    int descent = (int)(descent_i * scale - 0.5f);
-    int line_h  = (int)((ascent_i - descent_i + line_gap_i) * scale + 0.5f);
-    if (line_h < px) line_h = px;
 
-    uint8_t bpp = (px <= 9) ? 1u : 8u;
-
-    GBitmapGlyph *glyphs = calloc(glyph_count, sizeof(GBitmapGlyph));
-    size_t pixel_cap = 4096, pixel_len = 0;
-    uint8_t *pixels = malloc(pixel_cap);
-    if (!glyphs || !pixels) {
-        free(glyphs);
-        free(pixels);
-        return -1;
-    }
-
-    for (uint32_t i = 0; i < glyph_count; i++) {
-        uint32_t cp = first_cp + i;
-        int adv_i = 0, lsb_i = 0;
-        stbtt_GetCodepointHMetrics(info, (int)cp, &adv_i, &lsb_i);
-
-        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-        stbtt_GetCodepointBitmapBox(info, (int)cp, scale, scale, &x0, &y0, &x1, &y1);
-
-        int w = x1 - x0;
-        int h = y1 - y0;
-        if (w < 0) w = 0;
-        if (h < 0) h = 0;
-
-        uint8_t *bmp = NULL;
-        if (w > 0 && h > 0) {
-            bmp = stbtt_GetCodepointBitmap(info, 0, scale, (int)cp, &w, &h, 0, 0);
-        }
-
-        size_t packed_bytes = 0;
-        if (bpp == 1u) {
-            size_t row_bytes = ((size_t)w + 7u) / 8u;
-            packed_bytes = row_bytes * (size_t)h;
-        } else {
-            packed_bytes = (size_t)w * (size_t)h;
-        }
-
-        if (pixel_len + packed_bytes > pixel_cap) {
-            while (pixel_len + packed_bytes > pixel_cap) pixel_cap *= 2u;
-            uint8_t *grown = realloc(pixels, pixel_cap);
-            if (!grown) {
-                stbtt_FreeBitmap(bmp, NULL);
-                free(glyphs);
-                free(pixels);
-                return -1;
-            }
-            pixels = grown;
-        }
-
-        glyphs[i].offset    = (uint32_t)pixel_len;
-        glyphs[i].width     = clamp_u8_from_u32((uint32_t)w);
-        glyphs[i].height    = clamp_u8_from_u32((uint32_t)h);
-        glyphs[i].bearing_x = clamp_i8_from_int(x0);
-        glyphs[i].bearing_y = clamp_i8_from_int(-y0);
-        glyphs[i].advance   = clamp_u8_from_int((int)(adv_i * scale + 0.5f));
-
-        if (bmp && packed_bytes > 0) {
-            if (bpp == 8u) {
-                memcpy(pixels + pixel_len, bmp, packed_bytes);
-            } else {
-                size_t row_bytes = ((size_t)w + 7u) / 8u;
-                memset(pixels + pixel_len, 0, packed_bytes);
-                for (int y = 0; y < h; y++) {
-                    for (int x = 0; x < w; x++) {
-                        if (bmp[(size_t)y * (size_t)w + (size_t)x] >= 128u) {
-                            size_t idx = pixel_len + (size_t)y * row_bytes + ((size_t)x / 8u);
-                            pixels[idx] |= (uint8_t)(0x80u >> ((unsigned)x & 7u));
-                        }
-                    }
-                }
-            }
-            pixel_len += packed_bytes;
-        }
-
-        stbtt_FreeBitmap(bmp, NULL);
-    }
+static void emit_font_code(FILE *stream, const char *prefix, int px, struct font_work_data *d) {
 
     fprintf(stream, "static const uint8_t %s_%d_pixels[] = {\n", prefix, px);
-    for (size_t i = 0; i < pixel_len; i++) {
+    for (size_t i = 0; i < d->pixel_len; i++) {
         if (i % 12u == 0u) fprintf(stream, "    ");
-        fprintf(stream, "0x%02XU%s", pixels[i], (i + 1u < pixel_len) ? ", " : "");
-        if ((i + 1u) % 12u == 0u || i + 1u == pixel_len) fprintf(stream, "\n");
+        fprintf(stream, "0x%02XU%s", d->pixels[i], (i + 1u < d->pixel_len) ? ", " : "");
+        if ((i + 1u) % 12u == 0u || i + 1u == d->pixel_len) fprintf(stream, "\n");
     }
-    if (pixel_len == 0) fprintf(stream, "    0x00U\n");
+    if (d->pixel_len == 0) fprintf(stream, "    0x00U\n");
     fprintf(stream, "};\n\n");
 
-    fprintf(stream, "static const GBitmapGlyph %s_%d_glyphs[%u] = {\n", prefix, px, glyph_count);
-    for (uint32_t i = 0; i < glyph_count; i++) {
-        GBitmapGlyph g = glyphs[i];
+    fprintf(stream, "static const GBitmapGlyph %s_%d_glyphs[%u] = {\n", prefix, px, d->glyph_count);
+    for (uint32_t i = 0; i < d->glyph_count; i++) {
+        GBitmapGlyph g = d->glyphs[i];
         fprintf(stream, "    { %uU, %uU, %uU, %d, %d, %uU }%s /* U+%04X */\n",
                g.offset, g.width, g.height, g.bearing_x, g.bearing_y, g.advance,
-               (i + 1u < glyph_count) ? "," : "", first_cp + i);
+               (i + 1u < d->glyph_count) ? "," : "", d->first_cp + i);
     }
     fprintf(stream, "};\n\n");
 
     fprintf(stream, "const GBitmapFont %s_%d = {\n", prefix, px);
     fprintf(stream, "    .nominal_px  = %dU,\n", px);
-    fprintf(stream, "    .bpp         = %uU,\n", bpp);
-    fprintf(stream, "    .ascent      = %d,\n", ascent);
-    fprintf(stream, "    .descent     = %d,\n", descent);
-    fprintf(stream, "    .line_height = %dU,\n", line_h);
-    fprintf(stream, "    .first_cp    = %uU,\n", first_cp);
-    fprintf(stream, "    .glyph_count = %uU,\n", glyph_count);
+    fprintf(stream, "    .bpp         = %uU,\n", d->bpp);
+    fprintf(stream, "    .ascent      = %d,\n", d->ascent);
+    fprintf(stream, "    .descent     = %d,\n", d->descent);
+    fprintf(stream, "    .line_height = %dU,\n", d->line_h);
+    fprintf(stream, "    .first_cp    = %uU,\n", d->first_cp);
+    fprintf(stream, "    .glyph_count = %uU,\n", d->glyph_count);
     fprintf(stream, "    .glyphs      = %s_%d_glyphs,\n", prefix, px);
     fprintf(stream, "    .pixels      = %s_%d_pixels\n", prefix, px);
     fprintf(stream, "};\n\n");
+}
 
-    free(glyphs);
-    free(pixels);
+static int calculate_glyph_info(int i, struct font_work_data *d) {
+
+    uint32_t cp = d->first_cp + i;
+    int adv_i = 0, lsb_i = 0;
+    stbtt_GetCodepointHMetrics(d->info, (int)cp, &adv_i, &lsb_i);
+
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    stbtt_GetCodepointBitmapBox(d->info, (int)cp, d->scale, d->scale, &x0, &y0, &x1, &y1);
+
+    int w = x1 - x0;
+    int h = y1 - y0;
+    if (w < 0) w = 0;
+    if (h < 0) h = 0;
+
+    uint8_t *bmp = NULL;
+    if (w > 0 && h > 0) {
+        bmp = stbtt_GetCodepointBitmap(d->info, 0, d->scale, (int)cp, &w, &h, 0, 0);
+    }
+
+    size_t packed_bytes = 0;
+    if (d->bpp == 1u) {
+        size_t row_bytes = ((size_t)w + 7u) / 8u;
+        packed_bytes = row_bytes * (size_t)h;
+    } else {
+        packed_bytes = (size_t)w * (size_t)h;
+    }
+
+    if (d->pixel_len + packed_bytes > d->pixel_cap) {
+        while (d->pixel_len + packed_bytes > d->pixel_cap)
+            d->pixel_cap *= 2u;
+        uint8_t *grown = realloc(d->pixels, d->pixel_cap);
+        if (!grown) return -1; // we don't care to free(), we'll exit(1) soon
+        d->pixels = grown;
+    }
+
+    d->glyphs[i].offset    = (uint32_t)d->pixel_len;
+    d->glyphs[i].width     = clamp_u8_from_u32((uint32_t)w);
+    d->glyphs[i].height    = clamp_u8_from_u32((uint32_t)h);
+    d->glyphs[i].bearing_x = clamp_i8_from_int(x0);
+    d->glyphs[i].bearing_y = clamp_i8_from_int(-y0);
+    d->glyphs[i].advance   = clamp_u8_from_int((int)(adv_i * d->scale + 0.5f));
+
+    if (bmp && packed_bytes > 0) {
+        if (d->bpp == 8u) {
+            memcpy(d->pixels + d->pixel_len, bmp, packed_bytes);
+        } else {
+            size_t row_bytes = ((size_t)w + 7u) / 8u;
+            memset(d->pixels + d->pixel_len, 0, packed_bytes);
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    if (bmp[(size_t)y * (size_t)w + (size_t)x] >= 128u) {
+                        size_t idx = d->pixel_len + (size_t)y * row_bytes + ((size_t)x / 8u);
+                        d->pixels[idx] |= (uint8_t)(0x80u >> ((unsigned)x & 7u));
+                    }
+                }
+            }
+        }
+        d->pixel_len += packed_bytes;
+    }
+
+    stbtt_FreeBitmap(bmp, NULL);
+    return 0;
+}
+
+
+int emit_strike_out(const stbtt_fontinfo *info, const char *prefix, int px, uint32_t first_cp, uint32_t glyph_count, FILE *stream) {
+
+    struct font_work_data wd;
+
+    wd.info = info;
+    wd.scale = stbtt_ScaleForPixelHeight(info, (float)px);
+
+    int ascent_i = 0, descent_i = 0, line_gap_i = 0;
+    stbtt_GetFontVMetrics(info, &ascent_i, &descent_i, &line_gap_i);
+    wd.ascent  = (int)(ascent_i * wd.scale + 0.5f);
+    wd.descent = (int)(descent_i * wd.scale - 0.5f);
+    wd.line_h  = (int)((ascent_i - descent_i + line_gap_i) * wd.scale + 0.5f);
+    if (wd.line_h < px) wd.line_h = px;
+    wd.bpp = (px <= 9) ? 1u : 8u;
+    wd.first_cp = first_cp;
+    wd.glyph_count = glyph_count;
+
+    wd.glyphs = calloc(wd.glyph_count, sizeof(GBitmapGlyph));
+    wd.pixel_cap = 4096;
+    wd.pixel_len = 0;
+    wd.pixels = malloc(wd.pixel_cap);
+    if (!wd.glyphs || !wd.pixels) return -1;
+
+
+    for (uint32_t i = 0; i < glyph_count; i++) {
+        int err = calculate_glyph_info(i, &wd);
+        if (err != 0) return -1;
+    }
+
+    emit_font_code(stream, prefix, px, &wd);
+
     return 0;
 }
 
