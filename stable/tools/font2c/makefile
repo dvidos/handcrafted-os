@@ -1,4 +1,4 @@
-FILES = font2c.c
+FILES = font2c.c functions.c stb_truetype.c
 
 
 # cc -O2 -std=c99 -Wall -Wextra font2c.c -o font2c -lm

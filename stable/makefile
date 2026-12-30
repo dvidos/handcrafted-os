@@ -72,10 +72,13 @@ userapps:
 tools:
 	make -C tools
 
+fonts: tools
+	tools/make-fonts.sh
+
 rootfs:
 	tools/make-root-fs.sh
 
-image: rootfs stage1 stage2 kernel libc libaux libgfx libgui userapps tools
+image: rootfs stage1 stage2 kernel libc libaux fonts libgfx libgui userapps tools
 	tools/make-os-img.sh
 
 run: run-sata
