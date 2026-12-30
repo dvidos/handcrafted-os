@@ -31,12 +31,13 @@ int parse_options(int argc, char **argv, Options *opts) {
 
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
-        if      (strcmp(a, "--font")    == 0) opts->font = flag_val(argc, argv, &i);
-        else if (strcmp(a, "--symbol")  == 0) opts->symbol = flag_val(argc, argv, &i);
-        else if (strcmp(a, "--header")  == 0) opts->header = flag_val(argc, argv, &i);
-        else if (strcmp(a, "--include") == 0) opts->include = flag_val(argc, argv, &i);
-        else if (strcmp(a, "--out")     == 0) opts->out = flag_val(argc, argv, &i);
-        else if (strcmp(a, "--sizes") == 0) {
+        if      (strcmp(a, "--font")      == 0) opts->font = flag_val(argc, argv, &i);
+        else if (strcmp(a, "--symbol")    == 0) opts->symbol = flag_val(argc, argv, &i);
+        else if (strcmp(a, "--header")    == 0) opts->header = flag_val(argc, argv, &i);
+        else if (strcmp(a, "--include-c") == 0) opts->include_c = flag_val(argc, argv, &i);
+        else if (strcmp(a, "--include-h") == 0) opts->include_h = flag_val(argc, argv, &i);
+        else if (strcmp(a, "--out")       == 0) opts->out = flag_val(argc, argv, &i);
+        else if (strcmp(a, "--sizes")     == 0) {
             const char *v = flag_val(argc, argv, &i);
             if (!v || parse_sizes(v, opts) != 0) return -1;
         } else {

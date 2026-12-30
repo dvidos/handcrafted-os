@@ -23,12 +23,13 @@ SS3=
 rm -rf $H_DIR/*.h  $C_DIR/*.c
 
 $F2C \
-    --font    $TTF_DIR/source-sans-3/SourceSans3-Regular.ttf  \
-    --out     $C_DIR/source_sans_regular.c  \
-    --header  $H_DIR/source_sans_regular.h  \
-    --sizes   9,12,16,24  \
-    --include '<gfx/bitmap_font.h>'  \
-    --symbol  source_sans_regular  \
+    --font      $TTF_DIR/source-sans-3/SourceSans3-Regular.ttf  \
+    --out       $C_DIR/source_sans_regular.c  \
+    --header    $H_DIR/source_sans_regular.h  \
+    --sizes     8,9,10,12,16,24  \
+    --include-h '<gfx/bitmap_font.h>'  \
+    --include-c '"../../include/bitmap_font.h"'  \
+    --symbol    source_sans_regular
 
 
 

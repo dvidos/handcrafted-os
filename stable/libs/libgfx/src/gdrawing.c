@@ -168,14 +168,17 @@ static void draw_glyph_1bpp_clipped(const GDrawingData *data, const GBitmapGlyph
     int clip_x_end = clip.x + clip.width, clip_y_end = clip.y + clip.height;
     Color buffer[256]; // Guard or heap-allocate if clip.width > 256.
 
+    size_t row_bytes = ((size_t)glyph->width + 7u) / 8u;
+
     for (int y = clip.y; y < clip_y_end; y++) {
         uint16_t row = (uint16_t)(y - origin.y);
-        uint8_t row_bits = data->font->pixels[glyph->offset + row];
+        const uint8_t *row_ptr = data->font->pixels + glyph->offset + ((size_t)row * row_bytes);
 
         for (int x = clip.x; x < clip_x_end; x++) {
             uint16_t col = (uint16_t)(x - origin.x);
-            uint8_t mask = (uint8_t)(0x80u >> col);
-            buffer[x - clip.x] = (row_bits & mask) ? data->color : 0;
+            uint8_t byte = row_ptr[col / 8u];
+            uint8_t mask = (uint8_t)(0x80u >> (col & 7u));
+            buffer[x - clip.x] = (byte & mask) ? data->color : 0;
         }
 
         uint32_t *dst = gbuffer_pixel_at(data->buffer, clip.x, y);

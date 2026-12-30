@@ -6,11 +6,12 @@
 #define MAX_SIZES 16
 
 typedef struct {
-    const char *font;
-    const char *symbol;
-    const char *out;
-    const char *header;
-    const char *include;
+    const char *font;       // font file to use
+    const char *symbol;     // symbol name (the final C variable name)
+    const char *out;        // file name for the produced C file
+    const char *header;     // file name for the produced H file
+    const char *include_c;  // extra include to use in the C file
+    const char *include_h;  // extra include to use in the H file
     int         sizes[MAX_SIZES];
     int         size_count;
 } Options;
