@@ -3,6 +3,7 @@
 #include "../include/bitmap_font.h"
 #include <stdlib.h>
 #include <string.h>
+#include <hcos/syslog.h>
 
 typedef struct GDrawingData GDrawingData;
 
@@ -14,7 +15,7 @@ struct GDrawingData {
     Rect clip;
     Color color;
     uint32_t thickness;
-    GBitmapFont *font;
+    const GBitmapFont *font;
 };
 
 static void gd_set_color(GDrawing *d, Color color) {
@@ -42,7 +43,7 @@ static void gd_set_thickness(GDrawing *d, uint32_t thickness) {
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
     data->thickness = thickness;
 }
-static void gd_set_font(GDrawing *d, GBitmapFont *font) {
+static void gd_set_font(GDrawing *d, const GBitmapFont *font) {
     if (d == NULL) return;
     GDrawingData *data = (GDrawingData *)(((char*)d) + sizeof(GDrawing));
     data->font = font;
@@ -169,25 +170,23 @@ static void draw_glyph_1bpp_clipped(const GDrawingData *data, const GBitmapGlyph
 
     for (int y = clip.y; y < clip_y_end; y++) {
         uint16_t row = (uint16_t)(y - origin.y);
-        size_t row_bits = (size_t)row * glyph->width;
+        uint8_t row_bits = data->font->pixels[glyph->offset + row];
 
         for (int x = clip.x; x < clip_x_end; x++) {
-            uint16_t col = x - origin.x;
-            size_t bit_no = glyph->offset * 8 + row_bits + col;
-            uint8_t byte = data->font->pixels[bit_no / 8];
-            uint8_t mask = (0x80u >> (bit_no % 8));
-            buffer[x - clip.x] = (byte & mask) ? data->color : 0;
+            uint16_t col = (uint16_t)(x - origin.x);
+            uint8_t mask = (uint8_t)(0x80u >> col);
+            buffer[x - clip.x] = (row_bits & mask) ? data->color : 0;
         }
 
         uint32_t *dst = gbuffer_pixel_at(data->buffer, clip.x, y);
-        span_blend32(dst, buffer, clip.width);
+        span_blend32(dst, buffer, (uint32_t)clip.width);
     }
 }
 
 static void draw_glyph_8bpp_clipped(const GDrawingData *data, const GBitmapGlyph *glyph, Point origin, Rect clip) {
     int clip_x_end = clip.x + clip.width, clip_y_end = clip.y + clip.height;
     Color buffer[256]; // Guard or heap-allocate if clip.width > 256.
-    uint8_t base_alpha = color_a(data->color >> 24);
+    uint8_t base_alpha = color_a(data->color);
 
     for (int y = clip.y; y < clip_y_end; y++) {
         uint16_t row = (uint16_t)(y - origin.y);
@@ -211,11 +210,11 @@ static void gd_draw_text(GDrawing *d, const char *text) {
     const GDrawingData *data = (const GDrawingData *)(((const char *)d) + sizeof(GDrawing));
     if (data->font == NULL)
         return;
-    
+
     // find drawing function
     glyph_drawing_func *draw_glyph_clipped = NULL;
     if      (data->font->bpp == 1) draw_glyph_clipped = draw_glyph_1bpp_clipped;
-    else if (data->font->bpp == 9) draw_glyph_clipped = draw_glyph_8bpp_clipped;
+    else if (data->font->bpp == 8) draw_glyph_clipped = draw_glyph_8bpp_clipped;
     else return; // not supported
 
     // see if completely out of clip
@@ -250,9 +249,8 @@ static void gd_draw_text(GDrawing *d, const char *text) {
         Point glyph_origin = point_of(curr_point.x + glyph->bearing_x, baseline_y - glyph->bearing_y);
         Rect glyph_rect = rect_from(glyph_origin, size_of(glyph->width, glyph->height));
         Rect glyph_clipped = rect_intersection(glyph_rect, text_clipped);
-        if (!rect_is_empty(glyph_clipped)) {
+        if (!rect_is_empty(glyph_clipped))
             draw_glyph_clipped(data, glyph, glyph_origin, glyph_clipped);
-        }
 
         // should advance even if clipped (think text left of clip area)
         curr_point.x += glyph->advance; 

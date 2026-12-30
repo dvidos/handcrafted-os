@@ -27,7 +27,7 @@ $F2C \
     --out     $C_DIR/source_sans_regular.c  \
     --header  $H_DIR/source_sans_regular.h  \
     --sizes   9,12,16,24  \
-    --include '../../include/bitmap_font.h'  \
+    --include '<gfx/bitmap_font.h>'  \
     --symbol  source_sans_regular  \
 
 

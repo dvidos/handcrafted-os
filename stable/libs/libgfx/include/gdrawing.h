@@ -18,7 +18,7 @@ struct GDrawingOps {
     void (*set_origin)(GDrawing *d, Point origin);
     void (*set_clip)(GDrawing *d, Rect clip);
     void (*set_thickness)(GDrawing *d, uint32_t thickness);
-    void (*set_font)(GDrawing *d, GBitmapFont *font);
+    void (*set_font)(GDrawing *d, const GBitmapFont *font);
     void (*move_origin)(GDrawing *d, Point delta);
 
     // void (*push_state)(GDrawing *d);

@@ -26,7 +26,7 @@ void produce_files(Options opts, stbtt_fontinfo *info) {
 
     fprintf(fout, "#include <stdint.h>\n");
     if (opts.include)
-        fprintf(fout, "#include \"%s\"\n", opts.include);
+        fprintf(fout, "#include %s\n", opts.include);
     fprintf(fout, "\n");
     fprintf(fout, "/* Generated from %s - verify license in co-located file */\n", opts.font);
     fprintf(fout, "\n");
@@ -41,7 +41,7 @@ void produce_files(Options opts, stbtt_fontinfo *info) {
     // header file
     fprintf(fhdr, "#pragma once\n");
     if (opts.include)
-        fprintf(fhdr, "#include \"%s\"\n", opts.include);
+        fprintf(fhdr, "#include %s\n", opts.include);
 
     fprintf(fhdr, "\n");
     for (int i = 0; i < opts.size_count; i++) {

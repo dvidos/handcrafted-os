@@ -1,5 +1,5 @@
 #include <stdint.h>
-#include "../../include/bitmap_font.h"
+#include <gfx/bitmap_font.h>
 
 /* Generated from ./resources/fonts/source-sans-3/SourceSans3-Regular.ttf - verify license in co-located file */
 

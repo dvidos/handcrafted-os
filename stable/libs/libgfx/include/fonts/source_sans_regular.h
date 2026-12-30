@@ -1,5 +1,5 @@
 #pragma once
-#include "../../include/bitmap_font.h"
+#include <gfx/bitmap_font.h>
 
 extern const GBitmapFont source_sans_regular_9;
 extern const GBitmapFont source_sans_regular_12;
