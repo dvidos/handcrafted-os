@@ -24,9 +24,4 @@ void options_help(const char *argv0);
 
 unsigned char *read_file(const char *path, size_t *out_size);
 
-// --------------------------------------------------------------
-
-int emit_strike_out(const stbtt_fontinfo *info, const char *prefix, int px, uint32_t first_cp, uint32_t glyph_count, FILE *stream);
-int emit_strike_header(const char *prefix, int px, FILE *stream);
-
 
