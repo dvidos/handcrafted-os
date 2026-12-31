@@ -16,28 +16,18 @@
 void produce_files(Options opts) {
 
     // source file
-    FILE *fout = fopen(opts.out, "wb");
+    FILE *fout = fopen(opts.out, "ab");
     if (!fout) { perror(opts.out); exit(1); }
-    fprintf(fout, "#include <stdint.h>\n");
-    if (opts.include_c)
-        fprintf(fout, "#include %s\n", opts.include_c);
-    fprintf(fout, "\n");
-    fprintf(fout, "/* Generated from %s - verify license in co-located file */\n", opts.font_file);
-    fprintf(fout, "\n");
 
     // header file
-    FILE *fhdr = fopen(opts.header, "wb");
+    FILE *fhdr = fopen(opts.header, "ab");
     if (!fhdr) { perror(opts.header); exit(1); }
-    fprintf(fhdr, "#pragma once\n");
-    if (opts.include_h)
-        fprintf(fhdr, "#include %s\n", opts.include_h);
-    fprintf(fhdr, "\n");
 
     for (int i = 0; i < opts.size_count; i++) {
 
         int px = opts.sizes[i];
         PreparedFont *pf = NULL;
-        int err = import_ttf(opts.font_file, opts.symbol, px, 8, &pf);
+        int err = import_ttf(opts.font_file, opts.symbol, px, opts.bpp, &pf);
         if (err) { fprintf(stderr, "Error importing file '%s', size %d", opts.font_file, px); exit(1); }
 
         prepared_font_export_c_header(pf, fhdr);

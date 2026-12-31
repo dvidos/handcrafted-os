@@ -16,7 +16,7 @@ LIB_ARCHIVE=libgfx.a
 DIRNAME=gfx
 C_FILES = \
 	$(wildcard src/*.c) \
-	$(wildcard src/fonts/*.c)
+	$(wildcard src/available_fonts/*.c)
 
 OBJ_FILES = $(C_FILES:.c=.o) 
 DEP_FILES = $(C_FILES:.c=.d)

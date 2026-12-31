@@ -8,7 +8,7 @@
 #include <hcos/ipc.h>
 #include <hcos/shmem.h>
 #include <gui/client.h>
-#include <gfx/fonts/source_sans_regular.h>
+#include <gfx/available_fonts.h>
 
 // ----------------------------------------------------------------
 
@@ -38,14 +38,16 @@ void create_our_drawing(GBuffer **buffer, GDrawing **drawing) {
     // gd->ops->border(gd, rect_of(40, 30, 75, 100));
 
     gd->ops->set_color(gd, color_black());
-    gd->ops->set_origin(gd, point_of(20, 20));
+    gd->ops->set_origin(gd, point_of(10, 0));
 
-    gd->ops->move_origin(gd, point_of(0, 30)); gd->ops->set_font(gd, &source_sans_regular_8); gd->ops->draw_text(gd, "123   abc   AAA");
-    gd->ops->move_origin(gd, point_of(0, 30)); gd->ops->set_font(gd, &source_sans_regular_9); gd->ops->draw_text(gd, "123   abc   AAA");
-    gd->ops->move_origin(gd, point_of(0, 30)); gd->ops->set_font(gd, &source_sans_regular_10); gd->ops->draw_text(gd, "123   abc   AAA");
-    gd->ops->move_origin(gd, point_of(0, 30)); gd->ops->set_font(gd, &source_sans_regular_12); gd->ops->draw_text(gd, "123   abc   AAA");
-    gd->ops->move_origin(gd, point_of(0, 30)); gd->ops->set_font(gd, &source_sans_regular_16); gd->ops->draw_text(gd, "123   abc   AAA");
-    gd->ops->move_origin(gd, point_of(0, 30)); gd->ops->set_font(gd, &source_sans_regular_24); gd->ops->draw_text(gd, "123   abc   AAA");
+    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_1bpp_8); gd->ops->draw_text(gd, "123   abc   AAA");
+    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_1bpp_9); gd->ops->draw_text(gd, "123   abc   AAA");
+    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_8bpp_8); gd->ops->draw_text(gd, "123   abc   AAA");
+    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_8bpp_9); gd->ops->draw_text(gd, "123   abc   AAA");
+    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_8bpp_10); gd->ops->draw_text(gd, "123   abc   AAA");
+    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_8bpp_12); gd->ops->draw_text(gd, "123   abc   AAA");
+    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_8bpp_16); gd->ops->draw_text(gd, "123   abc   AAA");
+    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_8bpp_24); gd->ops->draw_text(gd, "123   abc   AAA");
 
     *buffer = gb;
     *drawing = gd;

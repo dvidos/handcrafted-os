@@ -46,7 +46,7 @@ static int import_glyph(const stbtt_fontinfo *info, float scale, int slot_no, Pr
 
     } else if (pf->bpp == 1) {
         // we'll pack bits into bytes
-        uint8_t alpha_threshold = 96u; // could be 64, 128, etc.
+        uint8_t alpha_threshold = 64u; // could be 64, 128, etc.
 
         size_t w_in_bytes = div8_round_up(w);
         size_t packed_size = w_in_bytes * (size_t)h;
