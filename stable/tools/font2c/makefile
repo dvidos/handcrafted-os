@@ -1,7 +1,10 @@
-FILES = font2c.c functions.c stb_truetype.c
+FILES = \
+	font2c.c \
+	functions.c \
+	prepared_font.c \
+	import_ttf.c \
+	stb_truetype.c 
 
-
-# cc -O2 -std=c99 -Wall -Wextra font2c.c -o font2c -lm
 
 font2c: $(FILES)
 	$(CC) -O2 -std=c99 -Wall -Wextra -g -o $@ $(FILES) -lm

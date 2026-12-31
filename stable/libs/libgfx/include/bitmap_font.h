@@ -3,7 +3,6 @@
 #include <stddef.h>
 #include "size.h"
 
-
 typedef struct {
     uint32_t offset;    // Byte offset into font->pixels
     uint8_t  width;     // Bitmap width in pixels
