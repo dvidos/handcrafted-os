@@ -32,14 +32,14 @@ void add_font_sample(GDrawing *gd, const char *name, const GBitmapFont *font) {
     Size text_size;
     gfx_bitmap_font_measure_string(font, text, &text_size);
 
-    gd->ops->set_color(gd, color_palette_tango_cyan());
+    gd->ops->set_color(gd, color_gray_of(0.66));
     gd->ops->border(gd, rect_from(point_zero(), text_size));
 
     gd->ops->set_font(gd, font);
     gd->ops->set_color(gd, color_black());
     gd->ops->draw_text(gd, text);
 
-    gd->ops->move_origin(gd, point_of(0, text_size.height + 10));
+    gd->ops->move_origin(gd, point_of(0, text_size.height + 5));
 }
 
 void create_our_drawing(GBuffer **buffer, GDrawing **drawing) {
@@ -61,25 +61,49 @@ void create_our_drawing(GBuffer **buffer, GDrawing **drawing) {
     gd->ops->set_color(gd, color_black());
     gd->ops->set_origin(gd, point_of(10, 10));
 
-    FONT_SAMPLE(gd, source_sans_reg_8bpp_8_8);
-    FONT_SAMPLE(gd, source_sans_reg_8bpp_9_9);
-    FONT_SAMPLE(gd, source_sans_reg_8bpp_10_10);
-    FONT_SAMPLE(gd, source_sans_reg_8bpp_12_12);
-    FONT_SAMPLE(gd, source_sans_reg_8bpp_16_16);
-    FONT_SAMPLE(gd, source_sans_reg_8bpp_24_24);
-    FONT_SAMPLE(gd, x_window_fixed_4x6_5);
-    FONT_SAMPLE(gd, x_window_fixed_5x7_6);
-    FONT_SAMPLE(gd, x_window_fixed_5x8_7);
-    FONT_SAMPLE(gd, x_window_fixed_6x9_7);
-    FONT_SAMPLE(gd, x_window_fixed_6x10_8);
-    FONT_SAMPLE(gd, x_window_fixed_6x12_9);
-    FONT_SAMPLE(gd, x_window_fixed_7x13_10);
-    FONT_SAMPLE(gd, x_window_fixed_8x13_10);
-    FONT_SAMPLE(gd, x_window_fixed_9x15_12);
-    FONT_SAMPLE(gd, x_window_fixed_9x18_14);
-    FONT_SAMPLE(gd, x_window_fixed_10x20_16);
-    FONT_SAMPLE(gd, x_window_clean_6x12_10);
-    FONT_SAMPLE(gd, x_window_helvetica_12_10);
+    FONT_SAMPLE(gd, x_window_fixed_8);
+    FONT_SAMPLE(gd, x_window_fixed_10);
+    FONT_SAMPLE(gd, x_window_fixed_12);
+    FONT_SAMPLE(gd, x_window_fixed_14);
+    FONT_SAMPLE(gd, x_window_fixed_18);
+
+    // FONT_SAMPLE(gd, adobe_helvetica_8);
+    // FONT_SAMPLE(gd, adobe_helvetica_bold_8);
+    // FONT_SAMPLE(gd, adobe_helvetica_oblique_8);
+
+    FONT_SAMPLE(gd, adobe_helvetica_10);
+    FONT_SAMPLE(gd, adobe_helvetica_bold_10);
+    FONT_SAMPLE(gd, adobe_helvetica_oblique_10);
+    
+    FONT_SAMPLE(gd, adobe_helvetica_12);
+    FONT_SAMPLE(gd, adobe_helvetica_bold_12);
+    FONT_SAMPLE(gd, adobe_helvetica_oblique_12);
+    
+    FONT_SAMPLE(gd, adobe_helvetica_14);
+    FONT_SAMPLE(gd, adobe_helvetica_bold_14);
+    FONT_SAMPLE(gd, adobe_helvetica_oblique_14);
+    
+    FONT_SAMPLE(gd, adobe_helvetica_18);
+    FONT_SAMPLE(gd, adobe_helvetica_bold_18);
+    FONT_SAMPLE(gd, adobe_helvetica_oblique_18);
+    
+    // FONT_SAMPLE(gd, adobe_helvetica_24);
+    // FONT_SAMPLE(gd, adobe_helvetica_bold_24);
+    // FONT_SAMPLE(gd, adobe_helvetica_oblique_24);
+
+    // FONT_SAMPLE(gd, adobe_courier_8);
+    FONT_SAMPLE(gd, adobe_courier_10);
+    FONT_SAMPLE(gd, adobe_courier_12);
+    FONT_SAMPLE(gd, adobe_courier_14);
+    FONT_SAMPLE(gd, adobe_courier_18);
+    // FONT_SAMPLE(gd, adobe_courier_24);
+
+    // FONT_SAMPLE(gd, source_sans_reg_8bpp_8_8);
+    // FONT_SAMPLE(gd, source_sans_reg_8bpp_9_9);
+    FONT_SAMPLE(gd, source_sans_12);
+    FONT_SAMPLE(gd, source_sans_16);
+    FONT_SAMPLE(gd, source_sans_24);
+    // FONT_SAMPLE(gd, source_sans_reg_8bpp_24_24);
 
     *buffer = gb;
     *drawing = gd;

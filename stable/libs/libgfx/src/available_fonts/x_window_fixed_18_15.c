@@ -3,7 +3,7 @@
 
 // Generated from ./resources/fonts/x-window-fixed/9x18.bdf. Verify license in co-located files
 
-static const uint8_t x_window_fixed_9x18_14_pixels[] = {
+static const uint8_t x_window_fixed_18_pixels[] = {
     0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 
     0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 
     0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 
@@ -291,7 +291,7 @@ static const uint8_t x_window_fixed_9x18_14_pixels[] = {
     0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U
 };
 
-static const GBitmapGlyph x_window_fixed_9x18_14_glyphs[96] = {
+static const GBitmapGlyph x_window_fixed_18_glyphs[96] = {
     { 0U, 9U, 18U, 0, 14, 9U }, /* U+0020 */
     { 36U, 9U, 18U, 0, 14, 9U }, /* U+0021 */
     { 72U, 9U, 18U, 0, 14, 9U }, /* U+0022 */
@@ -390,15 +390,15 @@ static const GBitmapGlyph x_window_fixed_9x18_14_glyphs[96] = {
     { 0U, 1U, 0U, 0, 0, 0U } /* U+007F */
 };
 
-const GBitmapFont x_window_fixed_9x18_14 = {
-    .nominal_px  = 14U,
+const GBitmapFont x_window_fixed_18 = {
+    .nominal_px  = 15U,
     .bpp         = 1U,
     .ascent      = 14,
     .descent     = 4,
     .line_height = 18U,
     .first_cp    = 32U,
     .glyph_count = 96U,
-    .glyphs      = x_window_fixed_9x18_14_glyphs,
-    .pixels      = x_window_fixed_9x18_14_pixels
+    .glyphs      = x_window_fixed_18_glyphs,
+    .pixels      = x_window_fixed_18_pixels
 };
 

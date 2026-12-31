@@ -3,7 +3,7 @@
 
 // Generated from ./resources/fonts/x-window-fixed/6x10.bdf. Verify license in co-located files
 
-static const uint8_t x_window_fixed_6x10_8_pixels[] = {
+static const uint8_t x_window_fixed_10_pixels[] = {
     0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x20U, 
     0x20U, 0x20U, 0x20U, 0x20U, 0x00U, 0x20U, 0x00U, 0x00U, 0x00U, 0x50U, 0x50U, 0x50U, 
     0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x50U, 0x50U, 0xF8U, 0x50U, 0xF8U, 
@@ -86,7 +86,7 @@ static const uint8_t x_window_fixed_6x10_8_pixels[] = {
     0x00U, 0x00U
 };
 
-static const GBitmapGlyph x_window_fixed_6x10_8_glyphs[96] = {
+static const GBitmapGlyph x_window_fixed_10_glyphs[96] = {
     { 0U, 6U, 10U, 0, 8, 6U }, /* U+0020 */
     { 10U, 6U, 10U, 0, 8, 6U }, /* U+0021 */
     { 20U, 6U, 10U, 0, 8, 6U }, /* U+0022 */
@@ -185,15 +185,15 @@ static const GBitmapGlyph x_window_fixed_6x10_8_glyphs[96] = {
     { 0U, 1U, 0U, 0, 0, 0U } /* U+007F */
 };
 
-const GBitmapFont x_window_fixed_6x10_8 = {
-    .nominal_px  = 8U,
+const GBitmapFont x_window_fixed_10 = {
+    .nominal_px  = 10U,
     .bpp         = 1U,
     .ascent      = 8,
     .descent     = 2,
     .line_height = 10U,
     .first_cp    = 32U,
     .glyph_count = 96U,
-    .glyphs      = x_window_fixed_6x10_8_glyphs,
-    .pixels      = x_window_fixed_6x10_8_pixels
+    .glyphs      = x_window_fixed_10_glyphs,
+    .pixels      = x_window_fixed_10_pixels
 };
 

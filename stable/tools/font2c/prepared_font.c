@@ -60,13 +60,13 @@ int prepared_font_append_pixels(PreparedFont *pf, uint8_t *bytes, size_t num_byt
 
 
 int prepared_font_export_c_header(PreparedFont *pf, FILE *f) {
-    fprintf(f, "extern const GBitmapFont %s_%d;\n", pf->var_name, pf->nominal_px);
+    fprintf(f, "extern const GBitmapFont %s;\n", pf->var_name);
     return 0;
 }
 
 int prepared_font_export_c_source(PreparedFont *pf, FILE *f) {
 
-    fprintf(f, "static const uint8_t %s_%d_pixels[] = {\n", pf->var_name, pf->nominal_px);
+    fprintf(f, "static const uint8_t %s_pixels[] = {\n", pf->var_name);
     for (size_t i = 0; i < pf->pixels_len; i++) {
         if (i % 12u == 0u) fprintf(f, "    ");
         fprintf(f, "0x%02XU%s", pf->pixels[i], (i + 1u < pf->pixels_len) ? ", " : "");
@@ -76,7 +76,7 @@ int prepared_font_export_c_source(PreparedFont *pf, FILE *f) {
     fprintf(f, "};\n");
     fprintf(f, "\n");
 
-    fprintf(f, "static const GBitmapGlyph %s_%d_glyphs[%u] = {\n", pf->var_name, pf->nominal_px, pf->glyph_count);
+    fprintf(f, "static const GBitmapGlyph %s_glyphs[%u] = {\n", pf->var_name, pf->glyph_count);
     for (uint32_t i = 0; i < pf->glyph_count; i++) {
         GBitmapGlyph g = pf->glyphs[i];
         fprintf(f, "    { %uU, %uU, %uU, %d, %d, %uU }%s /* U+%04X */\n",
@@ -86,7 +86,7 @@ int prepared_font_export_c_source(PreparedFont *pf, FILE *f) {
     fprintf(f, "};\n");
     fprintf(f, "\n");
 
-    fprintf(f, "const GBitmapFont %s_%d = {\n", pf->var_name, pf->nominal_px);
+    fprintf(f, "const GBitmapFont %s = {\n", pf->var_name);
     fprintf(f, "    .nominal_px  = %dU,\n", pf->nominal_px);
     fprintf(f, "    .bpp         = %uU,\n", pf->bpp);
     fprintf(f, "    .ascent      = %d,\n", pf->ascent);
@@ -94,8 +94,8 @@ int prepared_font_export_c_source(PreparedFont *pf, FILE *f) {
     fprintf(f, "    .line_height = %dU,\n", pf->line_height);
     fprintf(f, "    .first_cp    = %uU,\n", pf->first_cp);
     fprintf(f, "    .glyph_count = %uU,\n", pf->glyph_count);
-    fprintf(f, "    .glyphs      = %s_%d_glyphs,\n", pf->var_name, pf->nominal_px);
-    fprintf(f, "    .pixels      = %s_%d_pixels\n", pf->var_name, pf->nominal_px);
+    fprintf(f, "    .glyphs      = %s_glyphs,\n", pf->var_name);
+    fprintf(f, "    .pixels      = %s_pixels\n", pf->var_name);
     fprintf(f, "};\n");
     fprintf(f, "\n");
 

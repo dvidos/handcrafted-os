@@ -37,32 +37,53 @@ import_font() {
 
 EOT
 
+    echo Importing $font, size $size
+    # $F2C --font "$font" --size "$size" --preview-text-wide "123 ABC abc"
     $F2C --font "$font" --size "$size" --bpp "$bpp" --symbol "$sym" --header "$H_FILE" --out "$c_out"
 }
 
 
 SS3=$FONTS_DIR/source-sans-3
 XWF=$FONTS_DIR/x-window-fixed
+ADO=$FONTS_DIR/adobe-75
 
-import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_8 8
-import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_9 9
-import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_10 10
-import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_12 12
-import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_16 16
-import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_24 24
+# one can preview fonts via:
+# for d in ./resources/fonts/x-window-fixed/*.bdf; do echo $d; n=`basename $d`; echo $n; ./tools/font2c/font2c --font $d --preview-text-wide "Abicd 123 ${n%.*}"; done
 
-import_font "$XWF/4x6.bdf"   1 x_window_fixed_4x6    5
-import_font "$XWF/5x7.bdf"   1 x_window_fixed_5x7    6
-import_font "$XWF/5x8.bdf"   1 x_window_fixed_5x8    7
-import_font "$XWF/6x9.bdf"   1 x_window_fixed_6x9    7
-import_font "$XWF/6x10.bdf"  1 x_window_fixed_6x10   8
-import_font "$XWF/6x12.bdf"  1 x_window_fixed_6x12   9
-import_font "$XWF/7x13.bdf"  1 x_window_fixed_7x13  10
-import_font "$XWF/8x13.bdf"  1 x_window_fixed_8x13  10
-import_font "$XWF/9x15.bdf"  1 x_window_fixed_9x15  12
-import_font "$XWF/9x18.bdf"  1 x_window_fixed_9x18  14
-import_font "$XWF/10x20.bdf" 1 x_window_fixed_10x20 16
+import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_12 12
+import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_16 16
+import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_24 24
 
-import_font "$XWF/clR6x12.bdf" 1 x_window_clean_6x12    10
-import_font "$XWF/helvR12.bdf" 1 x_window_helvetica_12  10
+import_font "$XWF/5x8.bdf"   1 x_window_fixed_8    8
+import_font "$XWF/6x10.bdf"  1 x_window_fixed_10  10
+import_font "$XWF/6x12.bdf"  1 x_window_fixed_12  12
+import_font "$XWF/7x14.bdf"  1 x_window_fixed_14  14
+import_font "$XWF/9x18.bdf"  1 x_window_fixed_18  15
 
+import_font "$ADO/helvR08.bdf" 1 adobe_helvetica_8    8
+import_font "$ADO/helvR10.bdf" 1 adobe_helvetica_10  10
+import_font "$ADO/helvR12.bdf" 1 adobe_helvetica_12  12
+import_font "$ADO/helvR14.bdf" 1 adobe_helvetica_14  14
+import_font "$ADO/helvR18.bdf" 1 adobe_helvetica_18  18
+import_font "$ADO/helvR24.bdf" 1 adobe_helvetica_24  24
+
+import_font "$ADO/helvB08.bdf" 1 adobe_helvetica_bold_8    8
+import_font "$ADO/helvB10.bdf" 1 adobe_helvetica_bold_10  10
+import_font "$ADO/helvB12.bdf" 1 adobe_helvetica_bold_12  12
+import_font "$ADO/helvB14.bdf" 1 adobe_helvetica_bold_14  14
+import_font "$ADO/helvB18.bdf" 1 adobe_helvetica_bold_18  18
+import_font "$ADO/helvB24.bdf" 1 adobe_helvetica_bold_24  24
+
+import_font "$ADO/helvO08.bdf" 1 adobe_helvetica_oblique_8    8
+import_font "$ADO/helvO10.bdf" 1 adobe_helvetica_oblique_10  10
+import_font "$ADO/helvO12.bdf" 1 adobe_helvetica_oblique_12  12
+import_font "$ADO/helvO14.bdf" 1 adobe_helvetica_oblique_14  14
+import_font "$ADO/helvO18.bdf" 1 adobe_helvetica_oblique_18  18
+import_font "$ADO/helvO24.bdf" 1 adobe_helvetica_oblique_24  24
+
+import_font "$ADO/courR08.bdf" 1 adobe_courier_8    8
+import_font "$ADO/courR10.bdf" 1 adobe_courier_10  10
+import_font "$ADO/courR12.bdf" 1 adobe_courier_12  12
+import_font "$ADO/courR14.bdf" 1 adobe_courier_14  14
+import_font "$ADO/courR18.bdf" 1 adobe_courier_18  18
+import_font "$ADO/courR24.bdf" 1 adobe_courier_24  24
