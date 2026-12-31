@@ -7,14 +7,11 @@
 
 typedef struct {
     const char *font_file;  // font file to use
-    const char *symbol;     // symbol name (the final C variable name)
+    const char *symbol;     // symbol name
+    int         bpp;        // bit depth for produced bitmap (8 means grayscale alpha)
+    int         size;       // nominal size
     const char *out;        // file name for the produced C file
     const char *header;     // file name for the produced H file
-    const char *include_c;  // extra include to use in the C file
-    const char *include_h;  // extra include to use in the H file
-    int         bpp;        // 1 or 8, if 1 make bitmap while importing
-    int         sizes[MAX_SIZES];
-    int         size_count;
 } Options;
 
 int parse_options(int argc, char **argv, Options *opts);

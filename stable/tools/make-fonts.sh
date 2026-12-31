@@ -3,7 +3,7 @@
 set -eu
 
 
-TTF_DIR=./resources/fonts
+FONTS_DIR=./resources/fonts
 H_FILE=./libs/libgfx/include/available_fonts.h
 C_DIR=./libs/libgfx/src/available_fonts
 F2C=./tools/font2c/font2c
@@ -21,32 +21,44 @@ cat <<EOT > $H_FILE
 
 EOT
 
-TTF=$TTF_DIR/source-sans-3/SourceSans3-Regular.ttf
-BPP=1
-SYM=source_sans_reg_${BPP}bpp
-for s in 8 9; do
-    C_OUT=$C_DIR/${SYM}_$s.c
 
-    echo "#include \"../../include/bitmap_font.h\"" > $C_OUT
-    echo "#include <stdint.h>" >> $C_OUT
-    echo "" >> $C_OUT
-    echo "// Generated from $TTF. Verify license in co-located files" >> $C_OUT
-    echo "" >> $C_OUT
+import_font() {
+    local font="$1"
+    local bpp="$2"
+    local sym="$3"
+    local size="$4"
 
-    $F2C --font $TTF --sizes $s --bpp $BPP --symbol $SYM --header $H_FILE --out $C_OUT
-done
+    local c_out="${C_DIR}/${sym}_${size}.c"
+    cat <<EOT > "$c_out"
+#include "../../include/bitmap_font.h"
+#include <stdint.h>
 
-TTF=$TTF_DIR/source-sans-3/SourceSans3-Regular.ttf
-BPP=8
-SYM=source_sans_reg_${BPP}bpp
-for s in 8 9 10 12 16 24; do
-    C_OUT=$C_DIR/${SYM}_$s.c
+// Generated from ${font}. Verify license in co-located files
 
-    echo "#include \"../../include/bitmap_font.h\"" > $C_OUT
-    echo "#include <stdint.h>" >> $C_OUT
-    echo "" >> $C_OUT
-    echo "// Generated from $TTF. Verify license in co-located files" >> $C_OUT
-    echo "" >> $C_OUT
+EOT
 
-    $F2C --font $TTF --sizes $s --bpp $BPP --symbol $SYM --header $H_FILE --out $C_OUT
-done
+    $F2C --font "$font" --size "$size" --bpp "$bpp" --symbol "$sym" --header "$H_FILE" --out "$c_out"
+}
+
+
+SS3=$FONTS_DIR/source-sans-3
+XWF=$FONTS_DIR/x-window-fixed
+
+import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_8 8
+import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_9 9
+import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_10 10
+import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_12 12
+import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_16 16
+import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_24 24
+
+import_font "$XWF/6x10.bdf"  1 x_window_fixed_6x10   8
+import_font "$XWF/6x12.bdf"  1 x_window_fixed_6x12   9
+import_font "$XWF/7x13.bdf"  1 x_window_fixed_7x13  10
+import_font "$XWF/8x13.bdf"  1 x_window_fixed_8x13  10
+import_font "$XWF/9x15.bdf"  1 x_window_fixed_9x15  12
+import_font "$XWF/9x18.bdf"  1 x_window_fixed_9x18  14
+import_font "$XWF/10x20.bdf" 1 x_window_fixed_10x20 16
+
+import_font "$XWF/clR6x12.bdf" 1 x_window_clean_6x12    10
+import_font "$XWF/helvR12.bdf" 1 x_window_helvetica_12  10
+

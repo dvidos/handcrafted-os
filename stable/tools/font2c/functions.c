@@ -7,20 +7,6 @@
 
 // ---------------------------------------------------------------------------------------
 
-static int parse_sizes(const char *s, Options *opts) {
-    char buf[256];
-    if (strlen(s) >= sizeof(buf)) return -1;
-    strcpy(buf, s);
-
-    for (char *tok = strtok(buf, ","); tok; tok = strtok(NULL, ",")) {
-        if (opts->size_count >= MAX_SIZES) return -1;
-        int px = atoi(tok);
-        if (px <= 0) return -1;
-        opts->sizes[opts->size_count++] = px;
-    }
-    return opts->size_count > 0 ? 0 : -1;
-}
-
 static const char *str_argument(int argc, char **argv, int *i) {
     if (*i + 1 >= argc) return NULL;
     return argv[++(*i)];
@@ -37,21 +23,16 @@ int parse_options(int argc, char **argv, Options *opts) {
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         if      (strcmp(a, "--font")      == 0) opts->font_file = str_argument(argc, argv, &i);
-        else if (strcmp(a, "--sizes")     == 0) {
-            const char *v = str_argument(argc, argv, &i);
-            if (!v || parse_sizes(v, opts) != 0) return -1;
-        }
+        else if (strcmp(a, "--size")      == 0) opts->size = int_argument(argc, argv, &i);
         else if (strcmp(a, "--bpp")       == 0) opts->bpp = int_argument(argc, argv, &i);
         else if (strcmp(a, "--symbol")    == 0) opts->symbol = str_argument(argc, argv, &i);
         else if (strcmp(a, "--out")       == 0) opts->out = str_argument(argc, argv, &i);
         else if (strcmp(a, "--header")    == 0) opts->header = str_argument(argc, argv, &i);
-        else if (strcmp(a, "--include-c") == 0) opts->include_c = str_argument(argc, argv, &i);
-        else if (strcmp(a, "--include-h") == 0) opts->include_h = str_argument(argc, argv, &i);
         else
             return -1;
     }
 
-    return (opts->font_file && opts->symbol && opts->size_count > 0 && opts->out && opts->header) ? 0 : -1;
+    return (opts->font_file && opts->symbol && opts->size > 0 && opts->out && opts->header) ? 0 : -1;
 }
 
 void options_help(const char *argv0) {

@@ -3,7 +3,7 @@
 
 // Generated from ./resources/fonts/source-sans-3/SourceSans3-Regular.ttf. Verify license in co-located files
 
-static const uint8_t source_sans_reg_8bpp_10_pixels[] = {
+static const uint8_t source_sans_reg_8bpp_10_10_pixels[] = {
     0x03U, 0x05U, 0x36U, 0x64U, 0x2FU, 0x5DU, 0x27U, 0x55U, 0x11U, 0x28U, 0x38U, 0x5EU, 
     0x01U, 0x04U, 0x14U, 0x11U, 0x1FU, 0x5DU, 0x44U, 0x91U, 0x37U, 0x1FU, 0x56U, 0x00U, 
     0x68U, 0x5CU, 0x0DU, 0x48U, 0xB6U, 0xB6U, 0x41U, 0x0AU, 0x69U, 0x73U, 0x00U, 0x72U, 
@@ -172,7 +172,7 @@ static const uint8_t source_sans_reg_8bpp_10_pixels[] = {
     0x54U, 0xCAU, 0x70U, 0xD6U, 0x43U
 };
 
-static const GBitmapGlyph source_sans_reg_8bpp_10_glyphs[96] = {
+static const GBitmapGlyph source_sans_reg_8bpp_10_10_glyphs[96] = {
     { 0U, 0U, 0U, 0, 0, 2U }, /* U+0020 */
     { 0U, 2U, 7U, 0, 6, 2U }, /* U+0021 */
     { 14U, 3U, 3U, 0, 6, 3U }, /* U+0022 */
@@ -271,7 +271,7 @@ static const GBitmapGlyph source_sans_reg_8bpp_10_glyphs[96] = {
     { 1960U, 5U, 5U, 0, 5, 5U } /* U+007F */
 };
 
-const GBitmapFont source_sans_reg_8bpp_10 = {
+const GBitmapFont source_sans_reg_8bpp_10_10 = {
     .nominal_px  = 10U,
     .bpp         = 8U,
     .ascent      = 8,
@@ -279,7 +279,7 @@ const GBitmapFont source_sans_reg_8bpp_10 = {
     .line_height = 10U,
     .first_cp    = 32U,
     .glyph_count = 96U,
-    .glyphs      = source_sans_reg_8bpp_10_glyphs,
-    .pixels      = source_sans_reg_8bpp_10_pixels
+    .glyphs      = source_sans_reg_8bpp_10_10_glyphs,
+    .pixels      = source_sans_reg_8bpp_10_10_pixels
 };
 

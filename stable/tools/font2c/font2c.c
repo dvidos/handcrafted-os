@@ -11,9 +11,29 @@
 #include "functions.h"
 #include "prepared_font.h"
 #include "import_ttf.h"
+#include "import_bdf.h"
 
 
-void produce_files(Options opts) {
+static PreparedFont *import_font_file(const char *filename, const char *var_name, int nominal_px, int bpp) {
+    PreparedFont *pf;
+    int err;
+
+    if (strstr(filename, ".ttf") != NULL) {
+        err = import_ttf(filename, var_name, nominal_px, bpp, &pf);
+    }
+    else if (strstr(filename, ".bdf") != NULL) {
+        err = import_bdf(filename, var_name, nominal_px, &pf);
+    }
+    else {
+        fprintf(stderr, "Unsupported file type for %s", filename);
+        err = -1; // unsupported file
+    }
+
+    return err ? NULL: pf;
+}
+
+
+void produce_files(Options opts, PreparedFont *pf) {
 
     // source file
     FILE *fout = fopen(opts.out, "ab");
@@ -23,16 +43,8 @@ void produce_files(Options opts) {
     FILE *fhdr = fopen(opts.header, "ab");
     if (!fhdr) { perror(opts.header); exit(1); }
 
-    for (int i = 0; i < opts.size_count; i++) {
-
-        int px = opts.sizes[i];
-        PreparedFont *pf = NULL;
-        int err = import_ttf(opts.font_file, opts.symbol, px, opts.bpp, &pf);
-        if (err) { fprintf(stderr, "Error importing file '%s', size %d", opts.font_file, px); exit(1); }
-
-        prepared_font_export_c_header(pf, fhdr);
-        prepared_font_export_c_source(pf, fout);
-    }
+    prepared_font_export_c_header(pf, fhdr);
+    prepared_font_export_c_source(pf, fout);
 
     fclose(fout);
     fclose(fhdr);
@@ -45,8 +57,7 @@ int main(int argc, char **argv) {
 
     // some defaults
     opts.bpp = 8;
-    opts.sizes[0] = 10;
-    opts.size_count = 1;
+    opts.size = 10;
 
     err = parse_options(argc, argv, &opts);
     if (err) {
@@ -54,7 +65,12 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    produce_files(opts);
+    PreparedFont *pf = import_font_file(opts.font_file, opts.symbol, opts.size, opts.bpp);
+    if (pf == NULL) { fprintf(stderr, "Error importing file '%s', size %d, bpp %d", opts.font_file, opts.size, opts.bpp); exit(1); }
+
+    produce_files(opts, pf);
+
+    prepared_font_destroy(pf);
     return 0;
 }
 

@@ -3,6 +3,7 @@ FILES = \
 	functions.c \
 	prepared_font.c \
 	import_ttf.c \
+	import_bdf.c \
 	stb_truetype.c 
 
 
