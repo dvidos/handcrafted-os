@@ -28,21 +28,25 @@ int parse_options(int argc, char **argv, Options *opts) {
         else if (strcmp(a, "--symbol")    == 0) opts->symbol = str_argument(argc, argv, &i);
         else if (strcmp(a, "--out")       == 0) opts->out = str_argument(argc, argv, &i);
         else if (strcmp(a, "--header")    == 0) opts->header = str_argument(argc, argv, &i);
+        else if (strcmp(a, "--preview-text")      == 0) { opts->preview_text = str_argument(argc, argv, &i); opts->preview_wide = false; }
+        else if (strcmp(a, "--preview-text-wide") == 0) { opts->preview_text = str_argument(argc, argv, &i); opts->preview_wide = true; }
         else
             return -1;
     }
 
-    return (opts->font_file && opts->symbol && opts->size > 0 && opts->out && opts->header) ? 0 : -1;
+    return (opts->font_file) ? 0 : -1;
 }
 
 void options_help(const char *argv0) {
     fprintf(stderr, "Usage: %s [options]\n", argv0);
-    fprintf(stderr, "    --font <font.ttf|.otf>     file to import fonts from\n");
-    fprintf(stderr, "    --symbol <symbol>          variable name in generated code\n");
-    fprintf(stderr, "    --sizes <9,10,12>          nominal sizes to import and generate for\n");
-    fprintf(stderr, "    --bpp <1 or 8>             set exported bitmap depth\n");
-    fprintf(stderr, "    --out <source file>        C file to create\n");
-    fprintf(stderr, "    --header <header file>     H file to create\n");
+    fprintf(stderr, "    --font <font.ttf|.otf>       file to import fonts from\n");
+    fprintf(stderr, "    --symbol <symbol>            variable name in generated code\n");
+    fprintf(stderr, "    --sizes <9,10,12>            nominal sizes to import and generate for\n");
+    fprintf(stderr, "    --bpp <1 or 8>               set exported bitmap depth\n");
+    fprintf(stderr, "    --out <source file>          C file to create\n");
+    fprintf(stderr, "    --header <header file>       H file to create\n");
+    fprintf(stderr, "    --preview-text <text>        preview font on console using text\n");
+    fprintf(stderr, "    --preview-text-wide <text>   preview font, but with two chars per pixel\n");
     fprintf(stderr, "\n");
 }
 

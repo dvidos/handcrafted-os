@@ -12,6 +12,7 @@
 #include "prepared_font.h"
 #include "import_ttf.h"
 #include "import_bdf.h"
+#include "preview.h"
 
 
 static PreparedFont *import_font_file(const char *filename, const char *var_name, int nominal_px, int bpp) {
@@ -68,7 +69,11 @@ int main(int argc, char **argv) {
     PreparedFont *pf = import_font_file(opts.font_file, opts.symbol, opts.size, opts.bpp);
     if (pf == NULL) { fprintf(stderr, "Error importing file '%s', size %d, bpp %d", opts.font_file, opts.size, opts.bpp); exit(1); }
 
-    produce_files(opts, pf);
+    if (opts.preview_text != NULL) {
+        prepared_font_preview(pf, opts.preview_text, opts.preview_wide);
+    } else {
+        produce_files(opts, pf);
+    }
 
     prepared_font_destroy(pf);
     return 0;

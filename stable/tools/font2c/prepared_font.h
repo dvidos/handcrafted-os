@@ -31,4 +31,3 @@ int prepared_font_append_pixels(PreparedFont *pf, uint8_t *bytes, size_t num_byt
 // could also export to proprietary .font files, for loading
 int prepared_font_export_c_header(PreparedFont *pf, FILE *f);
 int prepared_font_export_c_source(PreparedFont *pf, FILE *f);
-

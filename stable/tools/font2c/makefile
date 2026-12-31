@@ -4,7 +4,8 @@ FILES = \
 	prepared_font.c \
 	import_ttf.c \
 	import_bdf.c \
-	stb_truetype.c 
+	stb_truetype.c \
+	preview.c
 
 
 font2c: $(FILES)

@@ -1,6 +1,11 @@
 #include "prepared_font.h"
 #include <stdlib.h>
 #include <string.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+
 
 
 PreparedFont *create_prepared_font(const char *name, uint8_t nominal_px, uint8_t bpp, uint32_t first_char, uint32_t num_glyphs) {
@@ -97,5 +102,5 @@ int prepared_font_export_c_source(PreparedFont *pf, FILE *f) {
     return 0;
 }
 
-
+// ---------------------------------------------------------------------------------
 
