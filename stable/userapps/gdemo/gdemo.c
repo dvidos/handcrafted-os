@@ -21,9 +21,30 @@ static void chk(int err, const char *process) {
 
 // ----------------------------------------------------------------
 
+#define FONT_SAMPLE(gd, name)       add_font_sample(gd, #name, &(name))
+
+
+
+void add_font_sample(GDrawing *gd, const char *name, const GBitmapFont *font) {
+    //const char *text = "1234: Lorem Ipsum dolot sit amet";
+    const char *text = name;
+
+    Size text_size;
+    gfx_bitmap_font_measure_string(font, text, &text_size);
+
+    gd->ops->set_color(gd, color_palette_tango_cyan());
+    gd->ops->border(gd, rect_from(point_zero(), text_size));
+
+    gd->ops->set_font(gd, font);
+    gd->ops->set_color(gd, color_black());
+    gd->ops->draw_text(gd, text);
+
+    gd->ops->move_origin(gd, point_of(0, text_size.height + 10));
+}
+
 void create_our_drawing(GBuffer **buffer, GDrawing **drawing) {
 
-    GBuffer *gb = create_gbuffer_for_sharing(256, 256);
+    GBuffer *gb = create_gbuffer_for_sharing(256, 512);
     if (gb == NULL) syslog_error("Failed creating gbuffer object");
     GDrawing *gd = create_drawing_object(gb);
     gd->ops->fill(gd);
@@ -38,16 +59,27 @@ void create_our_drawing(GBuffer **buffer, GDrawing **drawing) {
     // gd->ops->border(gd, rect_of(40, 30, 75, 100));
 
     gd->ops->set_color(gd, color_black());
-    gd->ops->set_origin(gd, point_of(10, 0));
+    gd->ops->set_origin(gd, point_of(10, 10));
 
-    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_1bpp_8); gd->ops->draw_text(gd, "123   abc   AAA");
-    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_1bpp_9); gd->ops->draw_text(gd, "123   abc   AAA");
-    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_8bpp_8); gd->ops->draw_text(gd, "123   abc   AAA");
-    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_8bpp_9); gd->ops->draw_text(gd, "123   abc   AAA");
-    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_8bpp_10); gd->ops->draw_text(gd, "123   abc   AAA");
-    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_8bpp_12); gd->ops->draw_text(gd, "123   abc   AAA");
-    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_8bpp_16); gd->ops->draw_text(gd, "123   abc   AAA");
-    gd->ops->move_origin(gd, point_of(0, 25)); gd->ops->set_font(gd, &source_sans_reg_8bpp_24); gd->ops->draw_text(gd, "123   abc   AAA");
+    FONT_SAMPLE(gd, source_sans_reg_8bpp_8_8);
+    FONT_SAMPLE(gd, source_sans_reg_8bpp_9_9);
+    FONT_SAMPLE(gd, source_sans_reg_8bpp_10_10);
+    FONT_SAMPLE(gd, source_sans_reg_8bpp_12_12);
+    FONT_SAMPLE(gd, source_sans_reg_8bpp_16_16);
+    FONT_SAMPLE(gd, source_sans_reg_8bpp_24_24);
+    FONT_SAMPLE(gd, x_window_fixed_4x6_5);
+    FONT_SAMPLE(gd, x_window_fixed_5x7_6);
+    FONT_SAMPLE(gd, x_window_fixed_5x8_7);
+    FONT_SAMPLE(gd, x_window_fixed_6x9_7);
+    FONT_SAMPLE(gd, x_window_fixed_6x10_8);
+    FONT_SAMPLE(gd, x_window_fixed_6x12_9);
+    FONT_SAMPLE(gd, x_window_fixed_7x13_10);
+    FONT_SAMPLE(gd, x_window_fixed_8x13_10);
+    FONT_SAMPLE(gd, x_window_fixed_9x15_12);
+    FONT_SAMPLE(gd, x_window_fixed_9x18_14);
+    FONT_SAMPLE(gd, x_window_fixed_10x20_16);
+    FONT_SAMPLE(gd, x_window_clean_6x12_10);
+    FONT_SAMPLE(gd, x_window_helvetica_12_10);
 
     *buffer = gb;
     *drawing = gd;

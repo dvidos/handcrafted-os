@@ -1,4 +1,4 @@
-// Note: Auto generated file, update the './tools/make-fonts.sh' script to edit
+// Note: Auto generated file, update the 'tools/make-fonts.sh' script to edit
 // Generated from various font files. See source files for relevant license information.
 
 #pragma once
@@ -10,6 +10,10 @@ extern const GBitmapFont source_sans_reg_8bpp_10_10;
 extern const GBitmapFont source_sans_reg_8bpp_12_12;
 extern const GBitmapFont source_sans_reg_8bpp_16_16;
 extern const GBitmapFont source_sans_reg_8bpp_24_24;
+extern const GBitmapFont x_window_fixed_4x6_5;
+extern const GBitmapFont x_window_fixed_5x7_6;
+extern const GBitmapFont x_window_fixed_5x8_7;
+extern const GBitmapFont x_window_fixed_6x9_7;
 extern const GBitmapFont x_window_fixed_6x10_8;
 extern const GBitmapFont x_window_fixed_6x12_9;
 extern const GBitmapFont x_window_fixed_7x13_10;

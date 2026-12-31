@@ -51,6 +51,10 @@ import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_12 12
 import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_16 16
 import_font "$SS3/SourceSans3-Regular.ttf" 8 source_sans_reg_8bpp_24 24
 
+import_font "$XWF/4x6.bdf"   1 x_window_fixed_4x6    5
+import_font "$XWF/5x7.bdf"   1 x_window_fixed_5x7    6
+import_font "$XWF/5x8.bdf"   1 x_window_fixed_5x8    7
+import_font "$XWF/6x9.bdf"   1 x_window_fixed_6x9    7
 import_font "$XWF/6x10.bdf"  1 x_window_fixed_6x10   8
 import_font "$XWF/6x12.bdf"  1 x_window_fixed_6x12   9
 import_font "$XWF/7x13.bdf"  1 x_window_fixed_7x13  10
