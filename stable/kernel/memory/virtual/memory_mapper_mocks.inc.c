@@ -16,51 +16,51 @@
 typedef struct mock_page_table_access {
     page_table_access_t iface;
     page_dir_t pd_addrs[MOCK_PD_SLOTS];
-    uint32_t pds[MOCK_PD_SLOTS][VM_NUM_ENTRIES];
+    u32 pds[MOCK_PD_SLOTS][VM_NUM_ENTRIES];
     phys_addr_t pt_addrs[MOCK_PT_SLOTS];
-    uint32_t pts[MOCK_PT_SLOTS][VM_NUM_ENTRIES];
-    uint32_t next_pt_slot;
-    uint32_t invalidate_count;
+    u32 pts[MOCK_PT_SLOTS][VM_NUM_ENTRIES];
+    u32 next_pt_slot;
+    u32 invalidate_count;
     virt_addr_t last_invalidated_vaddr;
     page_dir_t last_invalidated_pd;
 } mock_page_table_access_t;
 
 typedef struct mock_physical_page_ops {
     physical_page_ops_t iface;
-    uint32_t clear_count;
+    u32 clear_count;
     phys_addr_t last_cleared_addr;
 } mock_physical_page_ops_t;
 
 typedef struct mock_paging_control {
     paging_control_t iface;
     page_dir_t active_pd;
-    uint32_t flush_count;
+    u32 flush_count;
     virt_addr_t last_flushed_vaddr;
 } mock_paging_control_t;
 
 typedef struct mock_recursive_map_window {
     recursive_map_window_t iface;
-    uint32_t acquire_count;
-    uint32_t release_count;
+    u32 acquire_count;
+    u32 release_count;
     phys_addr_t last_acquired_paddr;
 } mock_recursive_map_window_t;
 
 typedef struct mock_page_allocator {
     page_allocator_t iface;
     phys_addr_t next_addr;
-    uint32_t alloc_count;
-    uint32_t release_count;
-    uint32_t fail_on_alloc_num; /* 0 = never fail; N = fail on Nth call */
+    u32 alloc_count;
+    u32 release_count;
+    u32 fail_on_alloc_num; /* 0 = never fail; N = fail on Nth call */
     phys_addr_t last_released_addr;
     size_t last_released_pages;
 } mock_page_allocator_t;
 
-static uint32_t mock_find_or_assign_pd_slot(mock_page_table_access_t *m, page_dir_t pd) {
-    for (uint32_t i = 0u; i < MOCK_PD_SLOTS; i++) {
+static u32 mock_find_or_assign_pd_slot(mock_page_table_access_t *m, page_dir_t pd) {
+    for (u32 i = 0u; i < MOCK_PD_SLOTS; i++) {
         if (m->pd_addrs[i] == pd)
             return i;
     }
-    for (uint32_t i = 0u; i < MOCK_PD_SLOTS; i++) {
+    for (u32 i = 0u; i < MOCK_PD_SLOTS; i++) {
         if (m->pd_addrs[i] == 0) {
             m->pd_addrs[i] = pd;
             return i;
@@ -70,65 +70,65 @@ static uint32_t mock_find_or_assign_pd_slot(mock_page_table_access_t *m, page_di
     return 0u;
 }
 
-static uint32_t mock_find_or_assign_pt_slot(mock_page_table_access_t *m, phys_addr_t pt_addr) {
-    for (uint32_t i = 0u; i < MOCK_PT_SLOTS; i++) {
+static u32 mock_find_or_assign_pt_slot(mock_page_table_access_t *m, phys_addr_t pt_addr) {
+    for (u32 i = 0u; i < MOCK_PT_SLOTS; i++) {
         if (m->pt_addrs[i] == pt_addr)
             return i;
     }
     ASSERT(m->next_pt_slot < MOCK_PT_SLOTS);
-    uint32_t slot = m->next_pt_slot++;
+    u32 slot = m->next_pt_slot++;
     m->pt_addrs[slot] = pt_addr;
     return slot;
 }
 
-static uint32_t mock_page_table_access_get_dir_entry(page_table_access_t *self,
+static u32 mock_page_table_access_get_dir_entry(page_table_access_t *self,
                                                    page_dir_t pd,
-                                                   uint32_t pd_idx) {
+                                                   u32 pd_idx) {
     ASSERT(self != NULL);
     ASSERT(pd_idx < VM_NUM_ENTRIES);
     mock_page_table_access_t *m = (mock_page_table_access_t *)self;
-    uint32_t pd_slot = mock_find_or_assign_pd_slot(m, pd);
+    u32 pd_slot = mock_find_or_assign_pd_slot(m, pd);
     return m->pds[pd_slot][pd_idx];
 }
 
 static void mock_page_table_access_set_dir_entry(page_table_access_t *self,
                                                  page_dir_t pd,
-                                                 uint32_t pd_idx,
-                                                 uint32_t val) {
+                                                 u32 pd_idx,
+                                                 u32 val) {
     ASSERT(self != NULL);
     ASSERT(pd_idx < VM_NUM_ENTRIES);
     mock_page_table_access_t *m = (mock_page_table_access_t *)self;
-    uint32_t pd_slot = mock_find_or_assign_pd_slot(m, pd);
+    u32 pd_slot = mock_find_or_assign_pd_slot(m, pd);
     m->pds[pd_slot][pd_idx] = val;
 }
 
-static uint32_t mock_page_table_access_get_table_entry(page_table_access_t *self,
+static u32 mock_page_table_access_get_table_entry(page_table_access_t *self,
                                                      page_dir_t pd,
-                                                     uint32_t pd_idx,
-                                                     uint32_t pt_idx) {
+                                                     u32 pd_idx,
+                                                     u32 pt_idx) {
     ASSERT(self != NULL);
     ASSERT(pd_idx < VM_NUM_ENTRIES && pt_idx < VM_NUM_ENTRIES);
     mock_page_table_access_t *m = (mock_page_table_access_t *)self;
-    uint32_t pd_slot = mock_find_or_assign_pd_slot(m, pd);
-    uint32_t pde = m->pds[pd_slot][pd_idx];
+    u32 pd_slot = mock_find_or_assign_pd_slot(m, pd);
+    u32 pde = m->pds[pd_slot][pd_idx];
     if (!vm_is_entry_present(pde))
         return 0u;
-    uint32_t pt_slot = mock_find_or_assign_pt_slot(m, vm_get_entry_address(pde));
+    u32 pt_slot = mock_find_or_assign_pt_slot(m, vm_get_entry_address(pde));
     return m->pts[pt_slot][pt_idx];
 }
 
 static void mock_page_table_access_set_table_entry(page_table_access_t *self,
                                                    page_dir_t pd,
-                                                   uint32_t pd_idx,
-                                                   uint32_t pt_idx,
-                                                   uint32_t val) {
+                                                   u32 pd_idx,
+                                                   u32 pt_idx,
+                                                   u32 val) {
     ASSERT(self != NULL);
     ASSERT(pd_idx < VM_NUM_ENTRIES && pt_idx < VM_NUM_ENTRIES);
     mock_page_table_access_t *m = (mock_page_table_access_t *)self;
-    uint32_t pd_slot = mock_find_or_assign_pd_slot(m, pd);
-    uint32_t pde = m->pds[pd_slot][pd_idx];
+    u32 pd_slot = mock_find_or_assign_pd_slot(m, pd);
+    u32 pde = m->pds[pd_slot][pd_idx];
     ASSERT(vm_is_entry_present(pde));
-    uint32_t pt_slot = mock_find_or_assign_pt_slot(m, vm_get_entry_address(pde));
+    u32 pt_slot = mock_find_or_assign_pt_slot(m, vm_get_entry_address(pde));
     m->pts[pt_slot][pt_idx] = val;
 }
 

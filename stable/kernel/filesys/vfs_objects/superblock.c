@@ -3,7 +3,7 @@
 #include "../klib/string.h"
 
 
-static uint32_t monotonic_fs_id_counter = 0;
+static u32 monotonic_fs_id_counter = 0;
 
 static superblock_t *_superblock_create(fs_driver_ops_t *driver, block_device_t *dev) {
     superblock_t *sb = (superblock_t *)kmalloc(sizeof(superblock_t));

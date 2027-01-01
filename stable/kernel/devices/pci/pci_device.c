@@ -27,7 +27,7 @@ MODULE("PCI_DEV", LOG_LEVEL_WARN);
 #define PCI_CONFIG_DATA_PORT      0xCFC
 
 
-static inline uint32_t pci_address(uint8_t bus, uint8_t device, uint8_t func, uint8_t offset) {
+static inline u32 pci_address(u8 bus, u8 device, u8 func, u8 offset) {
     // the format of the config dword is the following:
     // bit     31 (highest) - should access to the PCI_CONFIG_DATA_PORT register be transleated to config cycle
     // bits 30-24 (reserved)
@@ -36,40 +36,40 @@ static inline uint32_t pci_address(uint8_t bus, uint8_t device, uint8_t func, ui
     // bits  10-8 (3 bits) - device function
     // bits   7-0 (8 bits) - register offset (6 bits register, two least signif bits always zero)
     return (
-        (uint32_t)0x80000000 |
-        (((uint32_t)bus)    << 16) |
-        (((uint32_t)device) << 11) |
-        (((uint32_t)func)   <<  8) |
-        (((uint32_t)offset & (~0x03)))
+        (u32)0x80000000 |
+        (((u32)bus)    << 16) |
+        (((u32)device) << 11) |
+        (((u32)func)   <<  8) |
+        (((u32)offset & (~0x03)))
     );
 }
 
-static inline uint8_t pci_read_config_byte(uint8_t bus, uint8_t device, uint8_t func, uint8_t offset) {
+static inline u8 pci_read_config_byte(u8 bus, u8 device, u8 func, u8 offset) {
     outl(PCI_CONFIG_ADDRESS_PORT, pci_address(bus, device, func, offset));
     return inb(PCI_CONFIG_DATA_PORT + (offset & 0x03));
 }
 
-static inline uint16_t pci_read_config_word(uint8_t bus, uint8_t device, uint8_t func, uint8_t offset) {
+static inline u16 pci_read_config_word(u8 bus, u8 device, u8 func, u8 offset) {
     outl(PCI_CONFIG_ADDRESS_PORT, pci_address(bus, device, func, offset));
     return inw(PCI_CONFIG_DATA_PORT + (offset & 0x02));
 }
 
-static inline uint32_t pci_read_config_dword(uint8_t bus, uint8_t device, uint8_t func, uint8_t offset) {
+static inline u32 pci_read_config_dword(u8 bus, u8 device, u8 func, u8 offset) {
     outl(PCI_CONFIG_ADDRESS_PORT, pci_address(bus, device, func, offset));
     return inl(PCI_CONFIG_DATA_PORT);
 }
 
-static inline void pci_write_config_byte(uint8_t bus, uint8_t device, uint8_t func, uint8_t offset, uint8_t value) {
+static inline void pci_write_config_byte(u8 bus, u8 device, u8 func, u8 offset, u8 value) {
     outl(PCI_CONFIG_ADDRESS_PORT, pci_address(bus, device, func, offset));
     outw(PCI_CONFIG_DATA_PORT + (offset & 0x03), value);
 }
 
-static inline void pci_write_config_word(uint8_t bus, uint8_t device, uint8_t func, uint8_t offset, uint16_t value) {
+static inline void pci_write_config_word(u8 bus, u8 device, u8 func, u8 offset, u16 value) {
     outl(PCI_CONFIG_ADDRESS_PORT, pci_address(bus, device, func, offset));
     outw(PCI_CONFIG_DATA_PORT + (offset & 0x02), value);
 }
 
-static inline void pci_write_config_dword(uint8_t bus, uint8_t device, uint8_t func, uint8_t offset, uint32_t value) {
+static inline void pci_write_config_dword(u8 bus, u8 device, u8 func, u8 offset, u32 value) {
     outl(PCI_CONFIG_ADDRESS_PORT, pci_address(bus, device, func, offset));
     outl(PCI_CONFIG_DATA_PORT, value);
 }
@@ -251,27 +251,27 @@ static const char *pci_device_get_subclass_name(pci_device_t *dev) {
     return "Unknown";
 }
 
-static uint8_t pci_device_read_config_byte(pci_device_t *dev, uint8_t offset) {
+static u8 pci_device_read_config_byte(pci_device_t *dev, u8 offset) {
     return pci_read_config_byte(dev->bus_no, dev->device_no, dev->func_no, offset);
 }
 
-static uint16_t pci_device_read_config_word(pci_device_t *dev, uint8_t offset) {
+static u16 pci_device_read_config_word(pci_device_t *dev, u8 offset) {
     return pci_read_config_word(dev->bus_no, dev->device_no, dev->func_no, offset);
 }
 
-static uint32_t pci_device_read_config_dword(pci_device_t *dev, uint8_t offset) {
+static u32 pci_device_read_config_dword(pci_device_t *dev, u8 offset) {
     return pci_read_config_dword(dev->bus_no, dev->device_no, dev->func_no, offset);
 }
 
-static void pci_device_write_config_byte(pci_device_t *dev, uint8_t offset, uint8_t value) {
+static void pci_device_write_config_byte(pci_device_t *dev, u8 offset, u8 value) {
     pci_write_config_byte(dev->bus_no, dev->device_no, dev->func_no, offset, value);
 }
 
-static void pci_device_write_config_word(pci_device_t *dev, uint8_t offset, uint16_t value) {
+static void pci_device_write_config_word(pci_device_t *dev, u8 offset, u16 value) {
     pci_write_config_word(dev->bus_no, dev->device_no, dev->func_no, offset, value);
 }
 
-static void pci_device_write_config_dword(pci_device_t *dev, uint8_t offset, uint32_t value) {
+static void pci_device_write_config_dword(pci_device_t *dev, u8 offset, u32 value) {
     pci_write_config_dword(dev->bus_no, dev->device_no, dev->func_no, offset, value);
 }
 
@@ -287,11 +287,11 @@ static struct pci_device_ops ops = {
 };
 
 pci_device_t *create_pci_device(
-    uint8_t bus,
-    uint8_t device,
-    uint8_t func,
-    uint8_t class,
-    uint8_t subclass
+    u8 bus,
+    u8 device,
+    u8 func,
+    u8 class,
+    u8 subclass
 ) {
     pci_device_t *dev = (pci_device_t *)kmalloc(sizeof(pci_device_t *));
     memset(dev, 0, sizeof(pci_device_t));
@@ -312,9 +312,9 @@ pci_device_t *create_pci_device(
 
 // --------------------------------------------------------------------------------------
 
-pci_device_t *discover_pci_device(uint8_t bus, uint8_t device, uint8_t func) {
-    uint32_t reg = pci_read_config_dword(bus, device, func, 0);
-    uint16_t vendor_id = (reg & 0xFFFF);
+pci_device_t *discover_pci_device(u8 bus, u8 device, u8 func) {
+    u32 reg = pci_read_config_dword(bus, device, func, 0);
+    u16 vendor_id = (reg & 0xFFFF);
     if (vendor_id == 0xFFFF)
         return NULL;
     
@@ -359,7 +359,7 @@ pci_device_t *discover_pci_device(uint8_t bus, uint8_t device, uint8_t func) {
     dev->name = strdup(name_buffer);
 
 
-    uint8_t head_type = dev->config.header_type & 0x7F;
+    u8 head_type = dev->config.header_type & 0x7F;
     if (head_type == 0x00) {
 
         dev->config.headers.h00.bar0 = pci_read_config_dword(bus, device, func, 0x10);
@@ -437,9 +437,9 @@ pci_device_t *discover_pci_device(uint8_t bus, uint8_t device, uint8_t func) {
 void discover_all_pci_devices() {
     pci_device_t *dev;
 
-    for (uint16_t bus = 0; bus < 256; bus++) {
-        for (uint8_t device = 0; device < 32; device++) {
-            dev = discover_pci_device((uint8_t)bus, device, 0);
+    for (u16 bus = 0; bus < 256; bus++) {
+        for (u8 device = 0; device < 32; device++) {
+            dev = discover_pci_device((u8)bus, device, 0);
             if (!dev) continue;
             register_pci_device(dev);
 
@@ -448,7 +448,7 @@ void discover_all_pci_devices() {
             
             // if device supports many functions, we should get information for them as well
             // we already have read func 0
-            for (uint8_t func = 1; func < 8; func++) {
+            for (u8 func = 1; func < 8; func++) {
                 dev = discover_pci_device(bus, device, func);
                 if (!dev) continue;
                 register_pci_device(dev);

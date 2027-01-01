@@ -85,7 +85,7 @@ void pic_send_eoi(unsigned char irq) {
 }
 
 /* Helper func */
-static uint16_t __pic_get_irq_register(int ocw3) {
+static u16 __pic_get_irq_register(int ocw3) {
     /* OCW3 to PIC CMD to get the register values.  PIC2 is chained, and
      * represents IRQs 8-15.  PIC1 is IRQs 0-7, with 2 being the chain */
     outb(PIC1_CMD, ocw3);
@@ -94,19 +94,19 @@ static uint16_t __pic_get_irq_register(int ocw3) {
 }
 
 /* Returns the combined value of the cascaded PICs irq request register */
-uint16_t pic_get_ieq_request_register(void) {
+u16 pic_get_ieq_request_register(void) {
     return __pic_get_irq_register(PIC_READ_IRR);
 }
 
 /* Returns the combined value of the cascaded PICs in-service register */
-uint16_t pic_get_in_service_register(void) {
+u16 pic_get_in_service_register(void) {
     return __pic_get_irq_register(PIC_READ_ISR);
 }
 
 // setting a mask on an IRQ line will cause the PIC to ingnore that irq_line
 // setting a mask on the slave PIC will cause all IRQs from that PIC to be ignored
-void irq_set_mask_bit(uint8_t irq_line) {
-    uint16_t port;
+void irq_set_mask_bit(u8 irq_line) {
+    u16 port;
 
     if(irq_line < 8) {
         port = PIC1_DATA;
@@ -115,13 +115,13 @@ void irq_set_mask_bit(uint8_t irq_line) {
         irq_line -= 8;
     }
 
-    uint8_t value = inb(port);
+    u8 value = inb(port);
     value = SET_BIT(value, irq_line);
     outb(port, value);
 }
 
-void irq_clear_mask_bit(uint8_t irq_line) {
-    uint16_t port;
+void irq_clear_mask_bit(u8 irq_line) {
+    u16 port;
 
     if(irq_line < 8) {
         port = PIC1_DATA;
@@ -130,7 +130,7 @@ void irq_clear_mask_bit(uint8_t irq_line) {
         irq_line -= 8;
     }
 
-    uint8_t value = inb(port);
+    u8 value = inb(port);
     value = CLEAR_BIT(value, irq_line);
     outb(port, value);
 }
@@ -144,7 +144,7 @@ void init_pic() {
     pic_remap(0x20, 0x28);
 
     // start by ignoring all lines
-    for (uint8_t i = 0; i < 32; i++)
+    for (u8 i = 0; i < 32; i++)
         irq_set_mask_bit(i);
 
     irq_clear_mask_bit(0);  // timer

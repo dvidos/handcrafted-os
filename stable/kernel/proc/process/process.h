@@ -101,8 +101,8 @@ struct process {
 
         // this is the ESP inside ring 0, when we are serving an interrupt (e.g. syscall or switching)
         // it is saved when switching out, and put on ESP when switching in.
-        uint32_t ring0_esp;
-        uint32_t ring0_stack_top;   // top of kernel stack, used in scheduler
+        u32 ring0_esp;
+        u32 ring0_stack_top;   // top of kernel stack, used in scheduler
         mem_region_t ring0_stack; // allocated from kernel heap
 
         mem_region_t elf_sections[MAX_PROCESS_ELF_SECTIONS]; // can be .text, .data, .rodata, .bss, etc.
@@ -120,10 +120,10 @@ struct process {
     void *block_channel;
 
     // the msetcs uptime in the future, that we are to be woken up
-    uint64_t wake_up_time;
+    u64 wake_up_time;
 
     // exit code, to be used for parent process
-    uint8_t exit_code;
+    u8 exit_code;
 
     // if parent calls the proc_wait() function, these two help populate the data
     pid_t terminated_child_pid;
@@ -252,8 +252,8 @@ error_t proc_reply(process_t *sender, process_t *recipient, ipc_message_t *respo
 
 
 // shared memory
-error_t proc_shm_create(process_t *proc, size_t bytes, uint32_t flags, shm_id_t *out_id);
-error_t proc_shm_map(process_t *proc, shm_id_t id, uint32_t flags, virt_addr_t *out_addr);
+error_t proc_shm_create(process_t *proc, size_t bytes, u32 flags, shm_id_t *out_id);
+error_t proc_shm_map(process_t *proc, shm_id_t id, u32 flags, virt_addr_t *out_addr);
 error_t proc_shm_unmap(process_t *proc, virt_addr_t addr);
 error_t proc_shm_destroy(process_t *proc, shm_id_t id);
 error_t proc_shm_info(process_t *proc, shm_id_t id, shm_seg_info_t *out);

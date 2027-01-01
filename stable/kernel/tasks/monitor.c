@@ -82,23 +82,23 @@
 //         // Kern Heap KB 12345678 12345678 12345678 123%    
 
 //         get_real_time_clock(&time);
-//         uint32_t up_secs = get_uptime_in_seconds();
-//         uint32_t up_days = up_secs / (24*60*60);
+//         u32 up_secs = get_uptime_in_seconds();
+//         u32 up_days = up_secs / (24*60*60);
 //         up_secs = up_secs % (24*60*60);
-//         uint32_t up_hours = up_secs / 3600;
+//         u32 up_hours = up_secs / 3600;
 //         up_secs = up_secs % 3600;
-//         uint32_t up_mins = up_secs / 60;
+//         u32 up_mins = up_secs / 60;
 //         up_secs = up_secs % 60;
         
 //         // phys_mem_info_t phys_mem;
 //         // get_physical_memory_info(&phys_mem);
-//         // uint32_t phys_mem_kb_percent = (phys_mem.kb_used * 100) / phys_mem.kb_total;
-//         // uint32_t phys_mem_pg_percent = (phys_mem.pages_used * 100) / phys_mem.pages_total;
+//         // u32 phys_mem_kb_percent = (phys_mem.kb_used * 100) / phys_mem.kb_total;
+//         // u32 phys_mem_pg_percent = (phys_mem.pages_used * 100) / phys_mem.pages_total;
 
-//         uint32_t heap_total = kernel_heap_total_size() / 1024;
-//         uint32_t heap_free = kernel_heap_free_size() / 1024;
-//         uint32_t heap_used = heap_total - heap_free;
-//         uint32_t heap_percent = (heap_used * 100) / heap_total;
+//         u32 heap_total = kernel_heap_total_size() / 1024;
+//         u32 heap_free = kernel_heap_free_size() / 1024;
+//         u32 heap_used = heap_total - heap_free;
+//         u32 heap_percent = (heap_used * 100) / heap_total;
 
 //         old_vcons_set_cursor(vc, 0, 0);
 //         old_vcons_printf(vc, "Memory          Total     Free     Used Used");

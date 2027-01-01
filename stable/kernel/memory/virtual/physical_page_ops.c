@@ -27,17 +27,17 @@ static physical_page_ops_t physical_page_ops;
 
 
 static void map_work_page(physical_page_private_data_t *data, virt_addr_t vaddr, phys_addr_t paddr, bool writable) {
-    uint32_t pd_index = (uint32_t)((vaddr >> 22) & 0x3FFu);
-    uint32_t pt_index = (uint32_t)((vaddr >> 12) & 0x3FFu);
-    uint32_t flags = PTE_PRESENT | (writable ? PTE_WRITABLE : 0u);
+    u32 pd_index = (u32)((vaddr >> 22) & 0x3FFu);
+    u32 pt_index = (u32)((vaddr >> 12) & 0x3FFu);
+    u32 flags = PTE_PRESENT | (writable ? PTE_WRITABLE : 0u);
 
-    data->rmw->set_pt_entry(data->rmw, pd_index, pt_index, (uint32_t)paddr | flags);
+    data->rmw->set_pt_entry(data->rmw, pd_index, pt_index, (u32)paddr | flags);
     data->paging_ctrl->invalidate_page(data->paging_ctrl, vaddr);
 }
 
 static void unmap_work_page(physical_page_private_data_t *data, virt_addr_t vaddr) {
-    uint32_t pd_index = (uint32_t)((vaddr >> 22) & 0x3FFu);
-    uint32_t pt_index = (uint32_t)((vaddr >> 12) & 0x3FFu);
+    u32 pd_index = (u32)((vaddr >> 22) & 0x3FFu);
+    u32 pt_index = (u32)((vaddr >> 12) & 0x3FFu);
 
     data->rmw->set_pt_entry(data->rmw, pd_index, pt_index, 0u);
     data->paging_ctrl->invalidate_page(data->paging_ctrl, vaddr);
@@ -49,7 +49,7 @@ static void physpg_clear(physical_page_ops_t *ops, phys_addr_t paddr) {
     physical_page_private_data_t *data = (physical_page_private_data_t *)ops->private_data;
 
     map_work_page(data, data->work_vaddr_a, paddr, true);
-    memset((uint8_t *)data->work_vaddr_a, 0, PHYS_PAGE_SIZE);
+    memset((u8 *)data->work_vaddr_a, 0, PHYS_PAGE_SIZE);
     unmap_work_page(data, data->work_vaddr_a);
 }
 
@@ -61,7 +61,7 @@ static void physpg_read(physical_page_ops_t *ops, phys_addr_t paddr, size_t offs
     physical_page_private_data_t *data = (physical_page_private_data_t *)ops->private_data;
 
     map_work_page(data, data->work_vaddr_a, paddr, false);
-    memcpy(buffer, (const uint8_t *)data->work_vaddr_a + offset, size);
+    memcpy(buffer, (const u8 *)data->work_vaddr_a + offset, size);
     unmap_work_page(data, data->work_vaddr_a);
 }
 
@@ -73,22 +73,22 @@ static void physpg_write(physical_page_ops_t *ops, phys_addr_t paddr, size_t off
     physical_page_private_data_t *data = (physical_page_private_data_t *)ops->private_data;
 
     map_work_page(data, data->work_vaddr_a, paddr, true);
-    memcpy((uint8_t *)data->work_vaddr_a + offset, buffer, size);
+    memcpy((u8 *)data->work_vaddr_a + offset, buffer, size);
     unmap_work_page(data, data->work_vaddr_a);
 }
 
-static uint32_t physpg_get_entry(physical_page_ops_t *ops, phys_addr_t paddr, uint32_t index) {
+static u32 physpg_get_entry(physical_page_ops_t *ops, phys_addr_t paddr, u32 index) {
     ASSERT(ops != NULL && ops->private_data != NULL);
     ASSERT(index < PHYS_PAGE_ENTRIES);
-    uint32_t value = 0;
-    physpg_read(ops, paddr, (size_t)index * sizeof(uint32_t), &value, sizeof(value));
+    u32 value = 0;
+    physpg_read(ops, paddr, (size_t)index * sizeof(u32), &value, sizeof(value));
     return value;
 }
 
-static void physpg_set_entry(physical_page_ops_t *ops, phys_addr_t paddr, uint32_t index, uint32_t value) {
+static void physpg_set_entry(physical_page_ops_t *ops, phys_addr_t paddr, u32 index, u32 value) {
     ASSERT(ops != NULL && ops->private_data != NULL);
     ASSERT(index < PHYS_PAGE_ENTRIES);
-    physpg_write(ops, paddr, (size_t)index * sizeof(uint32_t), &value, sizeof(value));
+    physpg_write(ops, paddr, (size_t)index * sizeof(u32), &value, sizeof(value));
 }
 
 static void physpg_copy(physical_page_ops_t *ops, phys_addr_t pdest, phys_addr_t psource) {
@@ -99,7 +99,7 @@ static void physpg_copy(physical_page_ops_t *ops, phys_addr_t pdest, phys_addr_t
 
     map_work_page(data, data->work_vaddr_a, psource, false);
     map_work_page(data, data->work_vaddr_b, pdest, true);
-    memcpy((uint8_t *)data->work_vaddr_b, (const uint8_t *)data->work_vaddr_a, PHYS_PAGE_SIZE);
+    memcpy((u8 *)data->work_vaddr_b, (const u8 *)data->work_vaddr_a, PHYS_PAGE_SIZE);
     unmap_work_page(data, data->work_vaddr_b);
     unmap_work_page(data, data->work_vaddr_a);
 }

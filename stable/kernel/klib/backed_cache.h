@@ -19,8 +19,8 @@ typedef struct backed_cache_data     backed_cache_data;
 
 
 struct backed_cache_backend {
-    error_t (*load)(uint64_t key, void *obj_data, void *context);
-    error_t (*write)(uint64_t key, void *obj_data, void *context);
+    error_t (*load)(u64 key, void *obj_data, void *context);
+    error_t (*write)(u64 key, void *obj_data, void *context);
     void *context;
 };
 
@@ -29,8 +29,8 @@ struct backed_cache {
 
     size_t obj_capacity;
     size_t obj_size;
-    uint32_t used_count;
-    uint32_t dirty_count;
+    u32 used_count;
+    u32 dirty_count;
     size_t references_sum;
 
     backed_cache_node *lru_newest;
@@ -46,7 +46,7 @@ struct backed_cache {
 
 
 struct backed_cache_node {
-    uint64_t key;
+    u64 key;
     backed_cache_node *lru_newer;
     backed_cache_node *lru_older;
     backed_cache_node *hash_next;
@@ -58,27 +58,27 @@ struct backed_cache_node {
 
 struct backed_cache_ops {
     // operations needed by in-memory users of cache
-    error_t (*get)(backed_cache_t *cache, uint64_t key, void **out_ptr);
+    error_t (*get)(backed_cache_t *cache, u64 key, void **out_ptr);
 
-    error_t (*lock)(backed_cache_t *cache, uint64_t key);
-    error_t (*unlock)(backed_cache_t *cache, uint64_t key);
-    bool    (*is_locked)(backed_cache_t *cache, uint64_t key);
+    error_t (*lock)(backed_cache_t *cache, u64 key);
+    error_t (*unlock)(backed_cache_t *cache, u64 key);
+    bool    (*is_locked)(backed_cache_t *cache, u64 key);
 
-    error_t (*mark_dirty)(backed_cache_t *cache, uint64_t key);
-    bool    (*is_dirty)(backed_cache_t *cache, uint64_t key);
+    error_t (*mark_dirty)(backed_cache_t *cache, u64 key);
+    bool    (*is_dirty)(backed_cache_t *cache, u64 key);
     
     // reads and writes full objects
-    error_t (*read)(backed_cache_t *cache, uint64_t key, void *buffer);
-    error_t (*write)(backed_cache_t *cache, uint64_t key, const void *buffer);
-    error_t (*fill)(backed_cache_t *cache, uint64_t key, char value);
+    error_t (*read)(backed_cache_t *cache, u64 key, void *buffer);
+    error_t (*write)(backed_cache_t *cache, u64 key, const void *buffer);
+    error_t (*fill)(backed_cache_t *cache, u64 key, char value);
 
     // reads and writes parts of objects
-    error_t (*read_part)(backed_cache_t *cache, uint64_t key, size_t offset, void *part_buffer, size_t part_len);
-    error_t (*write_part)(backed_cache_t *cache, uint64_t key, size_t offset, const void *part_buffer, size_t part_len);
-    error_t (*fill_part)(backed_cache_t *cache, uint64_t key, size_t offset, char value, size_t part_len);
+    error_t (*read_part)(backed_cache_t *cache, u64 key, size_t offset, void *part_buffer, size_t part_len);
+    error_t (*write_part)(backed_cache_t *cache, u64 key, size_t offset, const void *part_buffer, size_t part_len);
+    error_t (*fill_part)(backed_cache_t *cache, u64 key, size_t offset, char value, size_t part_len);
 
-    error_t (*invalidate)(backed_cache_t *cache, uint64_t key);
-    error_t (*flush)(backed_cache_t *cache, uint64_t key);
+    error_t (*invalidate)(backed_cache_t *cache, u64 key);
+    error_t (*flush)(backed_cache_t *cache, u64 key);
     error_t (*flush_all)(backed_cache_t *cache);
     error_t (*destroy)(backed_cache_t *cache);
 };

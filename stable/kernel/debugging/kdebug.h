@@ -3,7 +3,7 @@
 
 
 void kdebug_backtrace();
-const char* kdebug_get_symbol(uint32_t addr);
+const char* kdebug_get_symbol(u32 addr);
 
 
 

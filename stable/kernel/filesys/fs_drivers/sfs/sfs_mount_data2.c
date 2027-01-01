@@ -59,9 +59,9 @@ error_t sfs_create_fs_mount_data(block_device_t *dev, sfs_mount_data **out) {
     if (md->block_bitmap == NULL) goto no_mem;
 
     // load bitmap from cache
-    uint64_t block_no = md->superblock->blocks_bitmap_first_block;
+    u64 block_no = md->superblock->blocks_bitmap_first_block;
     char *target = (char *)md->block_bitmap->words;
-    for (uint32_t n = 0; n < md->superblock->blocks_bitmap_num_blocks; n++) {
+    for (u32 n = 0; n < md->superblock->blocks_bitmap_num_blocks; n++) {
         err = md->block_cache->ops->read(md->block_cache, block_no, target);
         if (err) goto error;
         block_no++;
@@ -70,7 +70,7 @@ error_t sfs_create_fs_mount_data(block_device_t *dev, sfs_mount_data **out) {
     
     // allocate inodes bitmap
     // inodes in device = number of blocks for inodes * inodes per block
-    uint32_t inodes_in_device = md->superblock->inodes_array_num_blocks * md->superblock->inodes_per_block;
+    u32 inodes_in_device = md->superblock->inodes_array_num_blocks * md->superblock->inodes_per_block;
     int inode_bitmap_bytes = (inodes_in_device + 7) / 8;
     inode_bitmap_bytes = ROUND_UP(inode_bitmap_bytes, md->superblock->block_size_in_bytes);
     md->inode_bitmap = create_bitmap(inodes_in_device, inode_bitmap_bytes);
@@ -79,7 +79,7 @@ error_t sfs_create_fs_mount_data(block_device_t *dev, sfs_mount_data **out) {
     // load inode bitmap from cache
     block_no = md->superblock->inodes_bitmap_first_block;
     target = (char *)md->inode_bitmap->words;
-    for (uint32_t n = 0; n < md->superblock->inodes_bitmap_num_blocks; n++) {
+    for (u32 n = 0; n < md->superblock->inodes_bitmap_num_blocks; n++) {
         err = md->block_cache->ops->read(md->block_cache, block_no, target);
         if (err) goto error;
         block_no++;
@@ -120,9 +120,9 @@ error_t sfs_sync_fs_mount_data(sfs_mount_data *md) {
     if (err) return traceable(err);
     
     // save bitmap in cache
-    uint64_t block = md->superblock->blocks_bitmap_first_block;
+    u64 block = md->superblock->blocks_bitmap_first_block;
     char *target = (char *)md->block_bitmap->words;
-    for (uint32_t n = 0; n < md->superblock->blocks_bitmap_num_blocks; n++) {
+    for (u32 n = 0; n < md->superblock->blocks_bitmap_num_blocks; n++) {
         err = md->block_cache->ops->write(md->block_cache, block, target);
         if (err) return traceable(err);
         block++;
@@ -135,7 +135,7 @@ error_t sfs_sync_fs_mount_data(sfs_mount_data *md) {
     // save inode bitmap to disk
     block = md->superblock->inodes_bitmap_first_block;
     target = (char *)md->inode_bitmap->words;
-    for (uint32_t n = 0; n < md->superblock->inodes_bitmap_num_blocks; n++) {
+    for (u32 n = 0; n < md->superblock->inodes_bitmap_num_blocks; n++) {
         err = md->block_cache->ops->write(md->block_cache, block, target);
         if (err) return traceable(err);
         block++;

@@ -16,23 +16,23 @@ static paging_ctrl_private_data_t paging_ctrl_data;
 static paging_control_t paging_ctrl;
 
 
-static inline uint32_t read_cr0(void) {
-    uint32_t val;
+static inline u32 read_cr0(void) {
+    u32 val;
     __asm__ volatile ("mov %%cr0, %0" : "=r"(val));
     return val;
 }
 
-static inline void write_cr0(uint32_t val) {
+static inline void write_cr0(u32 val) {
     __asm__ volatile ("mov %0, %%cr0" : : "r"(val) : "memory");
 }
 
-static inline uint32_t read_cr3(void) {
-    uint32_t val;
+static inline u32 read_cr3(void) {
+    u32 val;
     __asm__ volatile ("mov %%cr3, %0" : "=r"(val));
     return val;
 }
 
-static inline void write_cr3(uint32_t val) {
+static inline void write_cr3(u32 val) {
     __asm__ volatile ("mov %0, %%cr3" : : "r"(val) : "memory");
 }
 
@@ -46,18 +46,18 @@ static page_dir_t pctrl_get_page_directory(paging_control_t *ctrl) {
 
 static void pctrl_set_page_directory(paging_control_t *ctrl, page_dir_t pd_addr) {
     ASSERT((pd_addr & 0x00000FFFu) == 0);
-    uint32_t current_cr3 = read_cr3();
-    uint32_t flags = current_cr3 & 0x00000FFFu;
-    write_cr3(((uint32_t)pd_addr & 0xFFFFF000u) | flags);
+    u32 current_cr3 = read_cr3();
+    u32 flags = current_cr3 & 0x00000FFFu;
+    write_cr3(((u32)pd_addr & 0xFFFFF000u) | flags);
 }
 
 static void pctrl_enable_paging(paging_control_t *ctrl) {
-    uint32_t cr0 = read_cr0();
+    u32 cr0 = read_cr0();
     write_cr0(cr0 | CR0_PAGING_BIT);
 }
 
 static void pctrl_disable_paging(paging_control_t *ctrl) {
-    uint32_t cr0 = read_cr0();
+    u32 cr0 = read_cr0();
     write_cr0(cr0 & ~CR0_PAGING_BIT);
 }
 

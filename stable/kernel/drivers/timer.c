@@ -38,7 +38,7 @@ MODULE("TIMER", LOG_LEVEL_DEBUG);
 
 // 32 bits overflow in 49 days
 // 64 bits overflow in... 585 M years
-volatile uint64_t milliseconds_since_boot = 0;
+volatile u64 milliseconds_since_boot = 0;
 
 
 
@@ -50,12 +50,12 @@ void init_timer() {
     // see https://wiki.osdev.org/Programmable_Interval_Timer
 
     // aim for millisecond frequency. In practive this will drift a bit.
-    uint32_t frequency = 1000;
-    uint32_t divisor = 1193180 / frequency;
-    uint8_t mode = ACCESS_LO_HI_BYTE | MODE_SQUARE_WAVE_GENERATOR;
+    u32 frequency = 1000;
+    u32 divisor = 1193180 / frequency;
+    u8 mode = ACCESS_LO_HI_BYTE | MODE_SQUARE_WAVE_GENERATOR;
     outb(MODE_COMMAND_PORT, mode);
-    outb(CHANNEL_0_DATA_PORT, (uint8_t)(divisor & 0xFF));
-    outb(CHANNEL_0_DATA_PORT, (uint8_t)((divisor >> 8) & 0xFF));
+    outb(CHANNEL_0_DATA_PORT, (u8)(divisor & 0xFF));
+    outb(CHANNEL_0_DATA_PORT, (u8)((divisor >> 8) & 0xFF));
 }
 
 void timer_interrupt_handler(interrupt_frame_t *regs) {
@@ -69,11 +69,11 @@ void timer_interrupt_handler(interrupt_frame_t *regs) {
 
 // 32 bits overflow in 49 days
 // 64 bits overflow in... 585 M years
-uint64_t timer_get_uptime_msecs() {
+u64 timer_get_uptime_msecs() {
     return milliseconds_since_boot;
 }
 
 void timer_pause_blocking(int msecs) {
-    uint64_t target = milliseconds_since_boot + msecs;
+    u64 target = milliseconds_since_boot + msecs;
     while (milliseconds_since_boot < target);
 }

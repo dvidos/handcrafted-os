@@ -17,17 +17,17 @@ struct memory_mapper_t {
     error_t (*create_address_space)(memory_mapper_t *mapper, page_dir_t *out_pd);
     error_t (*destroy_address_space)(memory_mapper_t *mapper, page_dir_t pd_addr);
 
-    error_t (*map_anonymous)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, size_t page_count, uint32_t vm_bits);
-    error_t (*map_fixed)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, phys_addr_t paddr, size_t page_count, uint32_t vm_bits);
-    error_t (*map_pages)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, const phys_addr_t *paddr_array, size_t page_count, uint32_t vm_bits);
-    error_t (*map_file)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, size_t page_count, void *vfs_node, size_t file_offset, uint32_t vm_bits);
+    error_t (*map_anonymous)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, size_t page_count, u32 vm_bits);
+    error_t (*map_fixed)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, phys_addr_t paddr, size_t page_count, u32 vm_bits);
+    error_t (*map_pages)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, const phys_addr_t *paddr_array, size_t page_count, u32 vm_bits);
+    error_t (*map_file)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, size_t page_count, void *vfs_node, size_t file_offset, u32 vm_bits);
 
     error_t (*unmap)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr, size_t page_count);
     phys_addr_t (*resolve)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t vaddr);
 
     void (*format_memory_mapping)(memory_mapper_t *mapper, page_dir_t pd_addr, log_write_stream_t *stream);
     void (*format_region_mapping)(memory_mapper_t *mapper, page_dir_t pd_addr, mem_region_t *region, log_write_stream_t *stream);
-    error_t (*handle_page_fault)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t fault_vaddr, uint32_t fault_err_code);
+    error_t (*handle_page_fault)(memory_mapper_t *mapper, page_dir_t pd_addr, virt_addr_t fault_vaddr, u32 fault_err_code);
 
     void *private_data;
 };

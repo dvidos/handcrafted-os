@@ -3,7 +3,7 @@
 
 
 
-void init_idt(uint16_t code_segment_selector);
+void init_idt(u16 code_segment_selector);
 
 
 

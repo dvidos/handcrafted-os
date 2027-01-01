@@ -12,14 +12,14 @@
 // this allocator allows for sharing of memory pages
 typedef struct shared_memory shared_memory_t;
 
-typedef uint32_t shm_id_t;
+typedef u32 shm_id_t;
 
 
 // this interface to be used by virtual memory manager and the virtual memory areas 
 struct shared_memory {
 
     // creates a new owned segment of shared memory, allocates pages, refs counter becomes 1
-    error_t (*create)(shared_memory_t *shm, size_t page_count, uint32_t flags, pid_t owner_pid, shm_id_t *out_id);
+    error_t (*create)(shared_memory_t *shm, size_t page_count, u32 flags, pid_t owner_pid, shm_id_t *out_id);
 
     // retrieves info on a segment
     error_t (*get_info)(shared_memory_t *shm, shm_id_t id, shm_seg_info_t *out_info);

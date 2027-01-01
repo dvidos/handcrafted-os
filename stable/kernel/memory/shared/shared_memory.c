@@ -15,8 +15,8 @@ typedef struct shm_segment {
     pid_t owner_pid;
     size_t page_count;
     phys_addr_t *phys_pages_array;  // array acquired via kheap
-    uint32_t flags;
-    uint32_t ref_count;            // how many processes have this claimed, creator sets to 1.
+    u32 flags;
+    u32 ref_count;            // how many processes have this claimed, creator sets to 1.
     bool owner_destroyed;     // owner has left the party. allow existing claims only, till they release.
 } shm_segment_t;
 
@@ -24,7 +24,7 @@ typedef struct shm_segment {
 typedef struct shared_memory_data {
     page_allocator_t *allocator;
     dyntable_t segments_table; // entries are of type shm_segment_t
-    uint32_t last_shm_id;
+    u32 last_shm_id;
 } shared_memory_data_t;
 
 // ------------------------------------------------------------------
@@ -61,7 +61,7 @@ static shm_segment_t *find_segment_by_id(shared_memory_data_t *data, shm_id_t id
 
 // ------------------------------------------------------------------
 
-static error_t shared_memory_create(shared_memory_t *shm, size_t page_count, uint32_t flags, pid_t owner_pid, shm_id_t *out_id) {
+static error_t shared_memory_create(shared_memory_t *shm, size_t page_count, u32 flags, pid_t owner_pid, shm_id_t *out_id) {
     ASSERT(shm != NULL && shm->private_data != NULL);
     shared_memory_data_t *data = (shared_memory_data_t *)shm->private_data;
 

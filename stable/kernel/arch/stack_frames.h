@@ -25,31 +25,31 @@
 typedef struct interrupt_frame {
 
    // pushed by our isr stub, before calling C func
-   uint32_t gs;
-   uint32_t fs;
-   uint32_t es;
-   uint32_t ds;
+   u32 gs;
+   u32 fs;
+   u32 es;
+   u32 ds;
 
-   uint32_t edi;
-   uint32_t esi;
-   uint32_t ebp;
-   uint32_t esp_dummy; // this is because of pusha, ignore
-   uint32_t ebx;
-   uint32_t edx;
-   uint32_t ecx;
-   uint32_t eax; // Pushed by pushad.
+   u32 edi;
+   u32 esi;
+   u32 ebp;
+   u32 esp_dummy; // this is because of pusha, ignore
+   u32 ebx;
+   u32 edx;
+   u32 ecx;
+   u32 eax; // Pushed by pushad.
    
    // pushed by our assembly macros
-   uint32_t int_no;
-   uint32_t err_code;  // Interrupt number and error code (if applicable)
+   u32 int_no;
+   u32 err_code;  // Interrupt number and error code (if applicable)
    
    // pushed by CPU before jumping to interrupt entry.
    // eip, cs, flags pushed always. esp+ss crossing ring3 -> ring0
-   uint32_t eip;
-   uint32_t cs;
-   uint32_t eflags;
-   uint32_t user_esp; // points inside user_stack, not a trapframe, when interrupt occured. only meaningful in user processes
-   uint32_t ss;
+   u32 eip;
+   u32 cs;
+   u32 eflags;
+   u32 user_esp; // points inside user_stack, not a trapframe, when interrupt occured. only meaningful in user processes
+   u32 ss;
 
 } __attribute__((packed)) interrupt_frame_t;
 
@@ -57,13 +57,13 @@ typedef struct interrupt_frame {
 
 typedef struct c_frame {
    // pushed/popped by our c_switcher
-   uint32_t edi;
-   uint32_t esi;
-   uint32_t ebx;
-   uint32_t ebp;
+   u32 edi;
+   u32 esi;
+   u32 ebx;
+   u32 ebp;
 
    // pushed before calling switch, popped by 'ret'
-   uint32_t eip;
+   u32 eip;
 } __attribute__((packed)) c_frame_t; 
 
 

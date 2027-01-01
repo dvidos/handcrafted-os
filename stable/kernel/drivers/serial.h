@@ -12,7 +12,7 @@
 int init_serial_port(int port_idx);
 void serial_putchar(int port_idx, char a);
 void serial_write(int port_idx, const char *str);
-void serial_enqueue_char(int port_idx, uint8_t c);
+void serial_enqueue_char(int port_idx, u8 c);
 int serial_dequeue_char(int port_idx);
 void serial_interrupt_handler(int port_idx);
 char serial_wait_getc(int port_idx);

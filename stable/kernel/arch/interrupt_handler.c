@@ -104,15 +104,15 @@ void handle_page_access_error(interrupt_frame_t *frame) {
     // if (page_fault_num > 3)
     //     panic("Too many page faults");
 
-    uint32_t error_code = frame->err_code;
-    uint32_t eip = frame->eip;
+    u32 error_code = frame->err_code;
+    u32 eip = frame->eip;
     process_t *curr = running_process();
     bool is_protection_error = (error_code & 0x01); // else non-present
     bool is_write_attempt = (error_code & 0x02); // else reading
     bool is_user_code = (error_code & 0x04); // else supervisor (<3) code
     bool is_kernel_code = (eip < 0x08000000); // where we load elf segments
 
-    uint32_t fault_addr = 0;
+    u32 fault_addr = 0;
     __asm__ __volatile__("mov %%cr2, %0" : "=r"(fault_addr));
 
     page_dir_t cr3 = 0;
@@ -146,7 +146,7 @@ void handle_page_access_error(interrupt_frame_t *frame) {
     sprintfn(addr2line_cmd, sizeof(addr2line_cmd), "addr2line -f -e %s 0x%x", elf_filename, eip);
 
     char *cs_comment;
-    uint16_t base_seg = frame->cs & ~0x0003; // filter out the RPL bits (Requestor Privilege Level)
+    u16 base_seg = frame->cs & ~0x0003; // filter out the RPL bits (Requestor Privilege Level)
     if      (base_seg == 0x08) cs_comment = "kernel code selector";
     else if (base_seg == 0x18) cs_comment = "user code selector";
     else                       cs_comment = "unknown code selector";

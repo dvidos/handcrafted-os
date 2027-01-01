@@ -85,7 +85,7 @@ static void show_vconsole_on_screen(vconsole_t *vc) {
         memcpy((void *)VGA_TEXT_BUFFER_ADDR, live_buffer_ptr, screen_rows * screen_cols * 2);
     } else {
         // Viewing history. Copy historical lines directly to VGA memory.
-        uint8_t screen_color;
+        u8 screen_color;
         vc->ops->get_text_attr(vc, &screen_color); // Get default color for blanking
 
         // The topmost line displayed will be at history index `history_count - view_offset - screen_rows`.
@@ -97,20 +97,20 @@ static void show_vconsole_on_screen(vconsole_t *vc) {
 
 
         for (int i = 0; i < screen_rows; i++) {
-            uint16_t *src_line;
+            u16 *src_line;
             int current_history_line_relative_idx = start_history_idx_to_display + i;
 
             if (current_history_line_relative_idx >= 0 && current_history_line_relative_idx < history_count) {
                 src_line = vc->ops->get_history_line(vc, current_history_line_relative_idx);
                 if (src_line) {
-                    memcpy((void *)(VGA_TEXT_BUFFER_ADDR + (i * screen_cols * 2)), src_line, screen_cols * sizeof(uint16_t));
+                    memcpy((void *)(VGA_TEXT_BUFFER_ADDR + (i * screen_cols * 2)), src_line, screen_cols * sizeof(u16));
                 } else {
                     // Fallback: fill with blanks
-                    memset((void *)(VGA_TEXT_BUFFER_ADDR + (i * screen_cols * 2)), ' ' | (screen_color << 8), screen_cols * sizeof(uint16_t));
+                    memset((void *)(VGA_TEXT_BUFFER_ADDR + (i * screen_cols * 2)), ' ' | (screen_color << 8), screen_cols * sizeof(u16));
                 }
             } else {
                 // Fill with blanks.
-                memset((void *)(VGA_TEXT_BUFFER_ADDR + (i * screen_cols * 2)), ' ' | (screen_color << 8), screen_cols * sizeof(uint16_t));
+                memset((void *)(VGA_TEXT_BUFFER_ADDR + (i * screen_cols * 2)), ' ' | (screen_color << 8), screen_cols * sizeof(u16));
             }
         }
     }
@@ -162,7 +162,7 @@ void vconsole_log_appender(void *context, const char *str) {
 
 static void on_key_event_occured(key_event_t *event, bool *handled) {
 
-    uint16_t k = event->keycode;
+    u16 k = event->keycode;
     vconsole_t *vc = console_mgr_data.active_vconsole;
     if (vc == NULL) {
         *handled = false;

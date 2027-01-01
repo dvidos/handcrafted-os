@@ -2,7 +2,7 @@
 #include "../arch/gdt.h"
 #include "../logger/logger.h"
 
-static const char *segment_name(uint32_t seg) {
+static const char *segment_name(u32 seg) {
     // remove RPL 3, if present (2 first bits)
     seg &= ~0x3;
 

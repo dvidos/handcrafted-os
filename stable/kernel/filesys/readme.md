@@ -68,14 +68,14 @@ typedef struct superblock {       // lives for duration of mount()
 
 typedef struct inode {  // value object, copiable, cacheable, can test for equality
     superblock_t *sb;             // which mounted FS
-    uint64_t inode;               // inode / cluster / object id
-    uint32_t type;                // file, dir, symlink
-    uint32_t mode;                // permissions
-    uint64_t size;                // file size in bytes
-    uint64_t blocks;              // allocated blocks
-    uint64_t atime;
-    uint64_t mtime;
-    uint64_t ctime;
+    u64 inode;               // inode / cluster / object id
+    u32 type;                // file, dir, symlink
+    u32 mode;                // permissions
+    u64 size;                // file size in bytes
+    u64 blocks;              // allocated blocks
+    u64 atime;
+    u64 mtime;
+    u64 ctime;
     // path resolution support (optional but useful)
     struct inode *parent;  // owned copy or NULL
     char *name;                      // owned
@@ -84,25 +84,25 @@ typedef struct inode {  // value object, copiable, cacheable, can test for equal
 typedef struct open_file_t {           // vfs-owned, one per open handle, created/destroyed in vfs_open()/vfs_close()
     superblock_t *sb;
     inode_t *inode;               // immutable identity
-    uint64_t offset;              // VFS-owned file position
-    uint32_t flags;               // RDONLY, WRONLY, APPEND, etc
+    u64 offset;              // VFS-owned file position
+    u32 flags;               // RDONLY, WRONLY, APPEND, etc
     void *fs_private_data;        // driver-specific open context
     lock_t lock;                  // protects offset & state
 } open_file_t;
 
 struct stat {            // posix thing, exported to libc and apps
-    uint64_t st_dev;     // filesystem id (sb.fs_id)
-    uint64_t st_ino;     // inode number
-    uint32_t st_mode;    // file type + permissions
-    uint32_t st_nlink;
-    uint32_t st_uid;
-    uint32_t st_gid;
-    uint64_t st_size;    // file size in bytes
-    uint64_t st_blocks;  // number of blocks
-    uint32_t st_blksize; // block size
-    uint64_t st_atime;
-    uint64_t st_mtime;
-    uint64_t st_ctime;
+    u64 st_dev;     // filesystem id (sb.fs_id)
+    u64 st_ino;     // inode number
+    u32 st_mode;    // file type + permissions
+    u32 st_nlink;
+    u32 st_uid;
+    u32 st_gid;
+    u64 st_size;    // file size in bytes
+    u64 st_blocks;  // number of blocks
+    u32 st_blksize; // block size
+    u64 st_atime;
+    u64 st_mtime;
+    u64 st_ctime;
 };
 
 // ----------- Open flags below -----------------------

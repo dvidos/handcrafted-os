@@ -4,6 +4,18 @@
 #include <kernel/base.h>
 #include "../stddef.h" // For size_t and ptrdiff_t
 
+// --- Here, we introduce the typical int32_t format.
+typedef u8  uint8_t;
+typedef u16 uint16_t;
+typedef u32 uint32_t;
+typedef u64 uint64_t;
+
+typedef i8  int8_t;
+typedef i16 int16_t;
+typedef i32 int32_t;
+typedef i64 int64_t;
+
+
 // --- Pointer-sized integers ---
 typedef uint32_t        uintptr_t;
 typedef int32_t         intptr_t;

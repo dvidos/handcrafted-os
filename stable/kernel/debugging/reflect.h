@@ -9,7 +9,7 @@
  *     Example:
  *     
  *     typedef struct {
- *         uint32_t magic;
+ *         u32 magic;
  *         char name[16];
  *         void *data;
  *     } sample_t;
@@ -49,7 +49,7 @@ typedef struct {
 
 struct struct_desc_t {
     const char *type_name;
-    uint32_t magic;
+    u32 magic;
     size_t size;
     const field_desc_t *fields;
     size_t field_count;
@@ -57,10 +57,10 @@ struct struct_desc_t {
 
 
 #define DESC_UINT32(s_type, field) \
-    { #field, TYPE_UINT32, sizeof(uint32_t), offsetof(s_type, field), NULL, 0 }
+    { #field, TYPE_UINT32, sizeof(u32), offsetof(s_type, field), NULL, 0 }
 
 #define DESC_UINT64(s_type, field) \
-    { #field, TYPE_UINT64, sizeof(uint64_t), offsetof(s_type, field), NULL, 0 }
+    { #field, TYPE_UINT64, sizeof(u64), offsetof(s_type, field), NULL, 0 }
 
 #define DESC_PTR(s_type, field) \
     { #field, TYPE_PTR, sizeof(void*), offsetof(s_type, field), NULL, 0 }

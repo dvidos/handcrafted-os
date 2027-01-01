@@ -75,7 +75,7 @@ static void get_str_argument(char **cmd_ptr, char *buff, int buff_size, const ch
     buff[i] = 0;
 }
 
-static uint32_t get_num_argument(char **cmd_ptr, uint32_t default_value) {
+static u32 get_num_argument(char **cmd_ptr, u32 default_value) {
     if (finished(cmd_ptr))
         return default_value;
     
@@ -116,8 +116,8 @@ static bool get_cmd_from_user(char *buffer, int buffer_size) {
 // --------------------------------------------------------------
 
 static void shell_hd(char *args) {
-    uint32_t addr = get_num_argument(&args, 0);
-    uint32_t size = get_num_argument(&args, 16);
+    u32 addr = get_num_argument(&args, 0);
+    u32 size = get_num_argument(&args, 16);
     shprintf("Hex dump, addr = 0x%08x, size = %d\n", addr, size);
     log_debug_hex((void *)addr, size, addr);
 }
@@ -203,7 +203,7 @@ static void shell_addr(char *args) {
 }
 
 static void shell_pretty_print(char *args) {
-    uint32_t addr = get_num_argument(&args, 0);
+    u32 addr = get_num_argument(&args, 0);
     char formatter_name[32];
     get_str_argument(&args, formatter_name, sizeof(formatter_name), "(none)");
 

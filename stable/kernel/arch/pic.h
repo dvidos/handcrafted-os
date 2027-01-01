@@ -3,7 +3,7 @@
 
 
 void init_pic();
-void pic_send_eoi(uint8_t irq);
+void pic_send_eoi(u8 irq);
 
 
 

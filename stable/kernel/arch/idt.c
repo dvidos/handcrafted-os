@@ -25,37 +25,37 @@ MODULE("IDT", LOG_LEVEL_WARN);
 // +----------+----------+----+-------+----+----------+----------+----------+----------+----------+----------+
 // also https://wiki.osdev.org/IDT
 struct idt_gate_descriptor32 {
-    uint16_t offset_lo;
-    uint16_t segment_selector;
-    uint8_t  reserved;
-    uint8_t  gate_type: 4;
-    uint8_t  zero: 1;
-    uint8_t  privilege_level: 2;
-    uint8_t  present: 1;
-    uint16_t offset_hi;
+    u16 offset_lo;
+    u16 segment_selector;
+    u8  reserved;
+    u8  gate_type: 4;
+    u8  zero: 1;
+    u8  privilege_level: 2;
+    u8  present: 1;
+    u16 offset_hi;
 } __attribute__((packed));
 
 struct idt_gate_descriptor64 {
-    uint16_t offset_lo;
-    uint16_t segment_selector;
-    uint8_t  ist;
-    uint8_t  gate_type: 4;
-    uint8_t  zero: 1;
-    uint8_t  privilege_level: 2;
-    uint8_t  present: 1;
-    uint16_t offset_mid;
-    uint32_t offset_hi;
-    uint32_t reserved;
+    u16 offset_lo;
+    u16 segment_selector;
+    u8  ist;
+    u8  gate_type: 4;
+    u8  zero: 1;
+    u8  privilege_level: 2;
+    u8  present: 1;
+    u16 offset_mid;
+    u32 offset_hi;
+    u32 reserved;
 } __attribute__((packed));
 
 struct idt_descriptor32 {
-    uint16_t size;
-    uint32_t offset;
+    u16 size;
+    u32 offset;
 } __attribute__((packed));
 
 struct idt_descriptor64 {
-    uint16_t size;
-    uint64_t offset;
+    u16 size;
+    u64 offset;
 } __attribute__((packed));
 
 struct idt_descriptor32 idt_descriptor;
@@ -117,10 +117,10 @@ extern void irq128();
 //extern void isr0x80();
 
 // defined in assembly
-extern void load_idt_descriptor(uint32_t);
+extern void load_idt_descriptor(u32);
 
 
-void set_gate(uint8_t entry, uint32_t offset, uint16_t selector, uint8_t gate_type, uint8_t priv_level) {
+void set_gate(u8 entry, u32 offset, u16 selector, u8 gate_type, u8 priv_level) {
     gates[entry].offset_lo = (offset & 0xFFFF);
     gates[entry].segment_selector = selector;
     gates[entry].reserved = 0;
@@ -133,66 +133,66 @@ void set_gate(uint8_t entry, uint32_t offset, uint16_t selector, uint8_t gate_ty
 
 
 // prepares and loads the Interrupt Descriptor Table
-void init_idt(uint16_t code_segment_selector) {
+void init_idt(u16 code_segment_selector) {
 
     memset((char *)gates, 0, sizeof(gates));
 
-    set_gate( 0, (uint32_t)isr0,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate( 1, (uint32_t)isr1,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate( 2, (uint32_t)isr2,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate( 3, (uint32_t)isr3,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate( 4, (uint32_t)isr4,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate( 5, (uint32_t)isr5,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate( 6, (uint32_t)isr6,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate( 7, (uint32_t)isr7,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate( 8, (uint32_t)isr8,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate( 9, (uint32_t)isr9,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(10, (uint32_t)isr10, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(11, (uint32_t)isr11, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(12, (uint32_t)isr12, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(13, (uint32_t)isr13, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(14, (uint32_t)isr14, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(15, (uint32_t)isr15, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(16, (uint32_t)isr16, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(17, (uint32_t)isr17, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(18, (uint32_t)isr18, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(19, (uint32_t)isr19, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(20, (uint32_t)isr20, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(21, (uint32_t)isr21, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(22, (uint32_t)isr22, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(23, (uint32_t)isr23, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(24, (uint32_t)isr24, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(25, (uint32_t)isr25, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(26, (uint32_t)isr26, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(27, (uint32_t)isr27, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(28, (uint32_t)isr28, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(29, (uint32_t)isr29, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(30, (uint32_t)isr30, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(31, (uint32_t)isr31, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate( 0, (u32)isr0,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate( 1, (u32)isr1,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate( 2, (u32)isr2,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate( 3, (u32)isr3,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate( 4, (u32)isr4,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate( 5, (u32)isr5,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate( 6, (u32)isr6,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate( 7, (u32)isr7,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate( 8, (u32)isr8,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate( 9, (u32)isr9,  code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(10, (u32)isr10, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(11, (u32)isr11, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(12, (u32)isr12, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(13, (u32)isr13, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(14, (u32)isr14, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(15, (u32)isr15, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(16, (u32)isr16, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(17, (u32)isr17, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(18, (u32)isr18, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(19, (u32)isr19, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(20, (u32)isr20, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(21, (u32)isr21, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(22, (u32)isr22, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(23, (u32)isr23, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(24, (u32)isr24, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(25, (u32)isr25, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(26, (u32)isr26, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(27, (u32)isr27, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(28, (u32)isr28, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(29, (u32)isr29, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(30, (u32)isr30, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(31, (u32)isr31, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
 
-    set_gate(32, (uint32_t)irq32, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(33, (uint32_t)irq33, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(34, (uint32_t)irq34, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(35, (uint32_t)irq35, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(36, (uint32_t)irq36, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(37, (uint32_t)irq37, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(38, (uint32_t)irq38, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(39, (uint32_t)irq39, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(40, (uint32_t)irq40, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(41, (uint32_t)irq41, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(42, (uint32_t)irq42, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(43, (uint32_t)irq43, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(44, (uint32_t)irq44, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(45, (uint32_t)irq45, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(46, (uint32_t)irq46, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
-    set_gate(47, (uint32_t)irq47, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(32, (u32)irq32, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(33, (u32)irq33, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(34, (u32)irq34, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(35, (u32)irq35, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(36, (u32)irq36, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(37, (u32)irq37, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(38, (u32)irq38, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(39, (u32)irq39, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(40, (u32)irq40, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(41, (u32)irq41, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(42, (u32)irq42, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(43, (u32)irq43, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(44, (u32)irq44, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(45, (u32)irq45, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(46, (u32)irq46, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
+    set_gate(47, (u32)irq47, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 0);
 
-    //set_gate(0x80, (uint32_t)isr0x80, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 3);
-    set_gate(0x80, (uint32_t)irq128, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 3);
+    //set_gate(0x80, (u32)isr0x80, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 3);
+    set_gate(0x80, (u32)irq128, code_segment_selector, GATE_TYPE_32BIT_INTERRUPT, 3);
 
     idt_descriptor.size = sizeof(gates) - 1;
-    idt_descriptor.offset = (uint32_t)gates;
-    load_idt_descriptor((uint32_t)&idt_descriptor);
+    idt_descriptor.offset = (u32)gates;
+    load_idt_descriptor((u32)&idt_descriptor);
 }
 
 void dump_registers(interrupt_frame_t *regs) {

@@ -7,7 +7,7 @@ MODULE("CPU_TOOLS", LOG_LEVEL_TRACE);
 
 
 void log_interrupt_status(const char* location) {
-    uint32_t eflags;
+    u32 eflags;
 
     asm volatile(    
         "pushfl\n\t"

@@ -63,7 +63,7 @@ static ssize_t tty_driver_write(open_file_t *file, const void *buf, size_t len, 
     return len;
 }
 
-static error_t tty_driver_ioctl(open_file_t *file, uint32_t cmd, long arg) {
+static error_t tty_driver_ioctl(open_file_t *file, u32 cmd, long arg) {
     log_trace("tty_driver_ioctl(cmd=%u, arg=%ld)", cmd, arg);
 
     if (file->driver_priv_data == NULL)

@@ -39,29 +39,29 @@ typedef enum {
 // A host to device register FIS is used by the host to send command or control to a device. 
 typedef struct fis_reg_host_to_device_struct {
     // DWORD 0
-    uint8_t  fis_type;    // FIS_TYPE_REG_HOST_TO_DEV
-    uint8_t  pmport:4;    // Port multiplier
-    uint8_t  reserved0:3;        // Reserved
-    uint8_t  c:1;        // 1: Command, 0: Control
-    uint8_t  command;    // Command register
-    uint8_t  featurel;    // Feature register, 7:0
+    u8  fis_type;    // FIS_TYPE_REG_HOST_TO_DEV
+    u8  pmport:4;    // Port multiplier
+    u8  reserved0:3;        // Reserved
+    u8  c:1;        // 1: Command, 0: Control
+    u8  command;    // Command register
+    u8  featurel;    // Feature register, 7:0
     // DWORD 1
-    uint8_t  lba0;        // LBA low register, 7:0
-    uint8_t  lba1;        // LBA mid register, 15:8
-    uint8_t  lba2;        // LBA high register, 23:16
-    uint8_t  device;        // Device register
+    u8  lba0;        // LBA low register, 7:0
+    u8  lba1;        // LBA mid register, 15:8
+    u8  lba2;        // LBA high register, 23:16
+    u8  device;        // Device register
     // DWORD 2
-    uint8_t  lba3;        // LBA register, 31:24
-    uint8_t  lba4;        // LBA register, 39:32
-    uint8_t  lba5;        // LBA register, 47:40
-    uint8_t  featureh;    // Feature register, 15:8
+    u8  lba3;        // LBA register, 31:24
+    u8  lba4;        // LBA register, 39:32
+    u8  lba5;        // LBA register, 47:40
+    u8  featureh;    // Feature register, 15:8
     // DWORD 3
-    uint8_t  countl;        // Count register, 7:0
-    uint8_t  counth;        // Count register, 15:8
-    uint8_t  icc;        // Isochronous command completion
-    uint8_t  control;    // Control register
+    u8  countl;        // Count register, 7:0
+    u8  counth;        // Count register, 15:8
+    u8  icc;        // Isochronous command completion
+    u8  control;    // Control register
     // DWORD 4
-    uint8_t  reserved1[4];    // Reserved
+    u8  reserved1[4];    // Reserved
 } FIS_REG_HOST_TO_DEVICE;
 
 // A device to host register FIS is used by the device 
@@ -69,117 +69,117 @@ typedef struct fis_reg_host_to_device_struct {
 // It contains the updated task files such as status, error and other registers.
 typedef struct reg_device_to_host_struct {
     // DWORD 0
-    uint8_t  fis_type;    // FIS_TYPE_REG_DEV_TO_HOST
-    uint8_t  pmport:4;    // Port multiplier
-    uint8_t  reserved0:2;      // Reserved
-    uint8_t  i:1;         // Interrupt bit
-    uint8_t  reserved1:1;      // Reserved
-    uint8_t  status;      // Status register
-    uint8_t  error;       // Error register
+    u8  fis_type;    // FIS_TYPE_REG_DEV_TO_HOST
+    u8  pmport:4;    // Port multiplier
+    u8  reserved0:2;      // Reserved
+    u8  i:1;         // Interrupt bit
+    u8  reserved1:1;      // Reserved
+    u8  status;      // Status register
+    u8  error;       // Error register
     // DWORD 1
-    uint8_t  lba0;        // LBA low register, 7:0
-    uint8_t  lba1;        // LBA mid register, 15:8
-    uint8_t  lba2;        // LBA high register, 23:16
-    uint8_t  device;      // Device register
+    u8  lba0;        // LBA low register, 7:0
+    u8  lba1;        // LBA mid register, 15:8
+    u8  lba2;        // LBA high register, 23:16
+    u8  device;      // Device register
     // DWORD 2
-    uint8_t  lba3;        // LBA register, 31:24
-    uint8_t  lba4;        // LBA register, 39:32
-    uint8_t  lba5;        // LBA register, 47:40
-    uint8_t  reserved2;        // Reserved
+    u8  lba3;        // LBA register, 31:24
+    u8  lba4;        // LBA register, 39:32
+    u8  lba5;        // LBA register, 47:40
+    u8  reserved2;        // Reserved
     // DWORD 3
-    uint8_t  countl;      // Count register, 7:0
-    uint8_t  counth;      // Count register, 15:8
-    uint8_t  reserved3[2];     // Reserved
+    u8  countl;      // Count register, 7:0
+    u8  counth;      // Count register, 15:8
+    u8  reserved3[2];     // Reserved
     // DWORD 4
-    uint8_t  reserved4[4];     // Reserved
+    u8  reserved4[4];     // Reserved
 } FIS_REG_DEVICE_TO_HOST;
 
 
 // This FIS is used by the host or device to send data payload. The data size can be varied.
 typedef struct fis_data_struct {
     // DWORD 0
-    uint8_t  fis_type;    // FIS_TYPE_DATA
-    uint8_t  pmport:4;    // Port multiplier
-    uint8_t  reserved0:4;        // Reserved
-    uint8_t  reserved1[2];    // Reserved
+    u8  fis_type;    // FIS_TYPE_DATA
+    u8  pmport:4;    // Port multiplier
+    u8  reserved0:4;        // Reserved
+    u8  reserved1[2];    // Reserved
     // DWORD 1 ~ N
-    uint32_t data[1];    // Payload
+    u32 data[1];    // Payload
 } FIS_DATA;
 
 typedef struct fis_pio_setup_struct {
     // DWORD 0
-    uint8_t  fis_type;    // FIS_TYPE_PIO_SETUP
-    uint8_t  pmport:4;    // Port multiplier
-    uint8_t  reserved0:1;        // Reserved
-    uint8_t  d:1;        // Data transfer direction, 1 - device to host
-    uint8_t  i:1;        // Interrupt bit
-    uint8_t  reserved1:1;
-    uint8_t  status;        // Status register
-    uint8_t  error;        // Error register
+    u8  fis_type;    // FIS_TYPE_PIO_SETUP
+    u8  pmport:4;    // Port multiplier
+    u8  reserved0:1;        // Reserved
+    u8  d:1;        // Data transfer direction, 1 - device to host
+    u8  i:1;        // Interrupt bit
+    u8  reserved1:1;
+    u8  status;        // Status register
+    u8  error;        // Error register
     // DWORD 1
-    uint8_t  lba0;        // LBA low register, 7:0
-    uint8_t  lba1;        // LBA mid register, 15:8
-    uint8_t  lba2;        // LBA high register, 23:16
-    uint8_t  device;        // Device register
+    u8  lba0;        // LBA low register, 7:0
+    u8  lba1;        // LBA mid register, 15:8
+    u8  lba2;        // LBA high register, 23:16
+    u8  device;        // Device register
     // DWORD 2
-    uint8_t  lba3;        // LBA register, 31:24
-    uint8_t  lba4;        // LBA register, 39:32
-    uint8_t  lba5;        // LBA register, 47:40
-    uint8_t  reserved2;        // Reserved
+    u8  lba3;        // LBA register, 31:24
+    u8  lba4;        // LBA register, 39:32
+    u8  lba5;        // LBA register, 47:40
+    u8  reserved2;        // Reserved
     // DWORD 3
-    uint8_t  countl;        // Count register, 7:0
-    uint8_t  counth;        // Count register, 15:8
-    uint8_t  reserved3;        // Reserved
-    uint8_t  e_status;    // New value of status register
+    u8  countl;        // Count register, 7:0
+    u8  counth;        // Count register, 15:8
+    u8  reserved3;        // Reserved
+    u8  e_status;    // New value of status register
     // DWORD 4
-    uint16_t tc;        // Transfer count
-    uint8_t  reserved4[2];    // Reserved
+    u16 tc;        // Transfer count
+    u8  reserved4[2];    // Reserved
 } FIS_PIO_SETUP;
 
 // dma setup, device to host
 typedef struct fis_dma_setup_struct {
     // DWORD 0
-    uint8_t  fis_type;    // FIS_TYPE_DMA_SETUP
-    uint8_t  pmport:4;    // Port multiplier
-    uint8_t  reserved0:1;        // Reserved
-    uint8_t  d:1;        // Data transfer direction, 1 - device to host
-    uint8_t  i:1;        // Interrupt bit
-    uint8_t  a:1;            // Auto-activate. Specifies if DMA Activate FIS is needed
-    uint8_t  reserveded[2];       // Reserved
+    u8  fis_type;    // FIS_TYPE_DMA_SETUP
+    u8  pmport:4;    // Port multiplier
+    u8  reserved0:1;        // Reserved
+    u8  d:1;        // Data transfer direction, 1 - device to host
+    u8  i:1;        // Interrupt bit
+    u8  a:1;            // Auto-activate. Specifies if DMA Activate FIS is needed
+    u8  reserveded[2];       // Reserved
     //DWORD 1&2
-    uint64_t DMAbufferID;    // DMA Buffer Identifier. Used to Identify DMA buffer in host memory.
+    u64 DMAbufferID;    // DMA Buffer Identifier. Used to Identify DMA buffer in host memory.
                                  // SATA Spec says host specific and not in Spec. Trying AHCI spec might work.
     //DWORD 3
-    uint32_t reservedd;           //More reserved
+    u32 reservedd;           //More reserved
     //DWORD 4
-    uint32_t DMAbufOffset;   //Byte offset into buffer. First 2 bits must be 0
+    u32 DMAbufOffset;   //Byte offset into buffer. First 2 bits must be 0
     //DWORD 5
-    uint32_t TransferCount;  //Number of bytes to transfer. Bit 0 must be 0
+    u32 TransferCount;  //Number of bytes to transfer. Bit 0 must be 0
     //DWORD 6
-    uint32_t resvd;          //Reserved
+    u32 resvd;          //Reserved
 } FIS_DMA_SETUP;
 
 // up to 32 ports per sata controller
 typedef volatile struct hba_port_struct {
-    uint32_t clb;		// 0x00, command list base address, 1K-byte aligned
-    uint32_t clbu;		// 0x04, command list base address upper 32 bits
-    uint32_t fb;		// 0x08, FIS base address, 256-byte aligned
-    uint32_t fbu;		// 0x0C, FIS base address upper 32 bits
-    uint32_t is;		// 0x10, interrupt status
-    uint32_t ie;		// 0x14, interrupt enable
-    uint32_t cmd;		// 0x18, command and status
-    uint32_t rsv0;		// 0x1C, Reserved
-    uint32_t tfd;		// 0x20, task file data
-    uint32_t sig;		// 0x24, signature
-    uint32_t ssts;		// 0x28, SATA status (SCR0:SStatus)
-    uint32_t sctl;		// 0x2C, SATA control (SCR2:SControl)
-    uint32_t serr;		// 0x30, SATA error (SCR1:SError)
-    uint32_t sact;		// 0x34, SATA active (SCR3:SActive)
-    uint32_t ci;		// 0x38, command issue
-    uint32_t sntf;		// 0x3C, SATA notification (SCR4:SNotification)
-    uint32_t fbs;		// 0x40, FIS-based switch control
-    uint32_t rsv1[11];	// 0x44 ~ 0x6F, Reserved
-    uint32_t vendor[4];	// 0x70 ~ 0x7F, vendor specific
+    u32 clb;		// 0x00, command list base address, 1K-byte aligned
+    u32 clbu;		// 0x04, command list base address upper 32 bits
+    u32 fb;		// 0x08, FIS base address, 256-byte aligned
+    u32 fbu;		// 0x0C, FIS base address upper 32 bits
+    u32 is;		// 0x10, interrupt status
+    u32 ie;		// 0x14, interrupt enable
+    u32 cmd;		// 0x18, command and status
+    u32 rsv0;		// 0x1C, Reserved
+    u32 tfd;		// 0x20, task file data
+    u32 sig;		// 0x24, signature
+    u32 ssts;		// 0x28, SATA status (SCR0:SStatus)
+    u32 sctl;		// 0x2C, SATA control (SCR2:SControl)
+    u32 serr;		// 0x30, SATA error (SCR1:SError)
+    u32 sact;		// 0x34, SATA active (SCR3:SActive)
+    u32 ci;		// 0x38, command issue
+    u32 sntf;		// 0x3C, SATA notification (SCR4:SNotification)
+    u32 fbs;		// 0x40, FIS-based switch control
+    u32 rsv1[11];	// 0x44 ~ 0x6F, Reserved
+    u32 vendor[4];	// 0x70 ~ 0x7F, vendor specific
 } HBA_PORT;
 
 
@@ -187,23 +187,23 @@ typedef volatile struct hba_port_struct {
 // that memory should be marked uncacheable
 typedef volatile struct hba_mem_struct {
     // 0x00 - 0x2B, Generic Host Control
-    uint32_t cap;		// 0x00, Host capability
-    uint32_t ghc;		// 0x04, Global host control
-    uint32_t is;		// 0x08, Interrupt status
-    uint32_t pi;		// 0x0C, Port implemented
-    uint32_t vs;		// 0x10, Version
-    uint32_t ccc_ctl;	// 0x14, Command completion coalescing control
-    uint32_t ccc_pts;	// 0x18, Command completion coalescing ports
-    uint32_t em_loc;		// 0x1C, Enclosure management location
-    uint32_t em_ctl;		// 0x20, Enclosure management control
-    uint32_t cap2;		// 0x24, Host capabilities extended
-    uint32_t bohc;		// 0x28, BIOS/OS handoff control and status
+    u32 cap;		// 0x00, Host capability
+    u32 ghc;		// 0x04, Global host control
+    u32 is;		// 0x08, Interrupt status
+    u32 pi;		// 0x0C, Port implemented
+    u32 vs;		// 0x10, Version
+    u32 ccc_ctl;	// 0x14, Command completion coalescing control
+    u32 ccc_pts;	// 0x18, Command completion coalescing ports
+    u32 em_loc;		// 0x1C, Enclosure management location
+    u32 em_ctl;		// 0x20, Enclosure management control
+    u32 cap2;		// 0x24, Host capabilities extended
+    u32 bohc;		// 0x28, BIOS/OS handoff control and status
  
     // 0x2C - 0x9F, Reserved
-    uint8_t  rsv[0xA0-0x2C];
+    u8  rsv[0xA0-0x2C];
  
     // 0xA0 - 0xFF, Vendor specific registers
-    uint8_t  vendor[0x100-0xA0];
+    u8  vendor[0x100-0xA0];
  
     // 0x100 - 0x10FF, Port control registers
     HBA_PORT	ports[32];	// 1 ~ 32
@@ -214,63 +214,63 @@ typedef volatile struct hba_mem_struct {
 typedef volatile struct hba_fis_struct {
     // 0x00
     FIS_DMA_SETUP	dsfis;		// DMA Setup FIS
-    uint8_t         pad0[4];
+    u8         pad0[4];
     // 0x20
     FIS_PIO_SETUP	psfis;		// PIO Setup FIS
-    uint8_t         pad1[12];
+    u8         pad1[12];
     // 0x40
     FIS_REG_DEVICE_TO_HOST   rfis;		// Register – Device to Host FIS
-    uint8_t         pad2[4];
+    u8         pad2[4];
     // 0x58
-    uint16_t	    sdbfis;		// Set Device Bit FIS
+    u16	    sdbfis;		// Set Device Bit FIS
     // 0x60
-    uint8_t         ufis[64];
+    u8         ufis[64];
     // 0xA0
-    uint8_t   	rsv[0x100-0xA0];
+    u8   	rsv[0x100-0xA0];
 } HBA_FIS;
 
 typedef struct hba_cmd_header_struct {
     // DW0
-    uint8_t  cfl:5;		// Command FIS length in DWORDS, 2 ~ 16
-    uint8_t  a:1;		// ATAPI
-    uint8_t  w:1;		// Write, 1: H2D, 0: D2H
-    uint8_t  p:1;		// Prefetchable
-     uint8_t  r:1;		// Reset
-    uint8_t  b:1;		// BIST
-    uint8_t  c:1;		// Clear busy upon R_OK
-    uint8_t  rsv0:1;		// Reserved
-    uint8_t  pmp:4;		// Port multiplier port
-     uint16_t prdtl;		// Physical region descriptor table length in entries
+    u8  cfl:5;		// Command FIS length in DWORDS, 2 ~ 16
+    u8  a:1;		// ATAPI
+    u8  w:1;		// Write, 1: H2D, 0: D2H
+    u8  p:1;		// Prefetchable
+     u8  r:1;		// Reset
+    u8  b:1;		// BIST
+    u8  c:1;		// Clear busy upon R_OK
+    u8  rsv0:1;		// Reserved
+    u8  pmp:4;		// Port multiplier port
+     u16 prdtl;		// Physical region descriptor table length in entries
      // DW1
-    volatile uint32_t prdbc;		// Physical region descriptor byte count transferred
+    volatile u32 prdbc;		// Physical region descriptor byte count transferred
      // DW2, 3
-    uint32_t ctba;		// Command table descriptor base address
-    uint32_t ctbau;		// Command table descriptor base address upper 32 bits
+    u32 ctba;		// Command table descriptor base address
+    u32 ctbau;		// Command table descriptor base address upper 32 bits
     // DW4 - 7
-    uint32_t rsv1[4];	// Reserved
+    u32 rsv1[4];	// Reserved
 } HBA_CMD_HEADER;
 
 // physical region descriptor table, for commands
 typedef struct tagHBA_PRDT_ENTRY
 {
-    uint32_t dba;		// Data base address
-    uint32_t dbau;		// Data base address upper 32 bits
-    uint32_t rsv0;		// Reserved
+    u32 dba;		// Data base address
+    u32 dbau;		// Data base address upper 32 bits
+    u32 rsv0;		// Reserved
     // DW3
-    uint32_t dbc:22;		// Byte count, 4M max
-    uint32_t rsv1:9;		// Reserved
-    uint32_t i:1;		// Interrupt on completion
+    u32 dbc:22;		// Byte count, 4M max
+    u32 rsv1:9;		// Reserved
+    u32 i:1;		// Interrupt on completion
 } HBA_PRDT_ENTRY;
 
 // command table, pointed by cmd_header ctba/ctbau
 typedef struct tagHBA_CMD_TBL
 {
     // 0x00
-    uint8_t  cfis[64];	// Command FIS
+    u8  cfis[64];	// Command FIS
     // 0x40
-    uint8_t  acmd[16];	// ATAPI command, 12 or 16 bytes
+    u8  acmd[16];	// ATAPI command, 12 or 16 bytes
     // 0x50
-    uint8_t  rsv[48];	// Reserved
+    u8  rsv[48];	// Reserved
     // 0x80
     HBA_PRDT_ENTRY	prdt_entry[4];	// Physical region descriptor table entries, 0 ~ 65535
 } HBA_CMD_TBL;
@@ -285,9 +285,9 @@ typedef struct tagHBA_CMD_TBL
 #define HBA_PORT_IPM_ACTIVE  1
 #define HBA_PORT_DET_PRESENT 3
 
-#define HBA_GHC_AHCI_ENABLE       ((uint32_t)1 << 31)
-#define HBA_GHC_INTERRUPT_ENABLE  ((uint32_t)1 <<  1)
-#define HBA_GHC_HBA_RESET         ((uint32_t)1 <<  0)
+#define HBA_GHC_AHCI_ENABLE       ((u32)1 << 31)
+#define HBA_GHC_INTERRUPT_ENABLE  ((u32)1 <<  1)
+#define HBA_GHC_HBA_RESET         ((u32)1 <<  0)
 
 
 // port commands
@@ -329,7 +329,7 @@ static void send_command(HBA_PORT *port) {
 static int find_free_cmd_slot(HBA_PORT *port)
 {
     // If not set in SACT and CI, the slot is free
-    uint32_t slots = (port->sact | port->ci);
+    u32 slots = (port->sact | port->ci);
     for (int i = 0; i < 32; i++)
     {
         if (!IS_BIT(slots, i))
@@ -385,7 +385,7 @@ static int find_free_cmd_slot(HBA_PORT *port)
 // read or write "count" sectors (512 bytes) from sector offset "sector_hi:sector_lo" 
 // to "buf" with LBA48 mode from HBA "port"
 // Every PRDT entry contains 8K bytes data payload at most.
-static error_t sata_rw_operation(bool read, HBA_PORT *port, uint32_t sector_lo, uint32_t sector_hi, uint32_t count, uint8_t *buffer) {
+static error_t sata_rw_operation(bool read, HBA_PORT *port, u32 sector_lo, u32 sector_hi, u32 count, u8 *buffer) {
     log_trace("sata_rw_operation(op=%s, port=0x%x, sec_lo=0x%x, sec_hi=0x%x, count=%d, buffer=0x%p)", 
         read ? "read" : "write", port, sector_lo, sector_hi, count, buffer);
 
@@ -397,8 +397,8 @@ static error_t sata_rw_operation(bool read, HBA_PORT *port, uint32_t sector_lo, 
         return traceable(ERR_SATA_NO_CMD_SLOT);
  
     HBA_CMD_HEADER *cmd_hdr = &((HBA_CMD_HEADER *)port->clb)[slot];
-    cmd_hdr->cfl = sizeof(FIS_REG_HOST_TO_DEVICE)/sizeof(uint32_t);	// Command FIS size
-    cmd_hdr->prdtl = (uint16_t)((count - 1) >> 4) + 1;	// PRDT entries count
+    cmd_hdr->cfl = sizeof(FIS_REG_HOST_TO_DEVICE)/sizeof(u32);	// Command FIS size
+    cmd_hdr->prdtl = (u16)((count - 1) >> 4) + 1;	// PRDT entries count
     if (read) {
         cmd_hdr->w = 0;  // Read from device
     } else {
@@ -414,14 +414,14 @@ static error_t sata_rw_operation(bool read, HBA_PORT *port, uint32_t sector_lo, 
     // 8K bytes (16 sectors) per PRDT
     int i;
     for (i = 0; i < cmd_hdr->prdtl - 1; i++) {
-        cmd_tbl->prdt_entry[i].dba = (uint32_t)buffer;
+        cmd_tbl->prdt_entry[i].dba = (u32)buffer;
         cmd_tbl->prdt_entry[i].dbc = (16 * 512) - 1;	// 8K bytes (this value should always be set to 1 less than the actual value)
         cmd_tbl->prdt_entry[i].i = 0; // interrupt on completion
         buffer += 8 * 1024; // 8K bytes
         count -= 16;        // 16 sectors
     }
     // Last entry
-    cmd_tbl->prdt_entry[i].dba = (uint32_t)buffer;
+    cmd_tbl->prdt_entry[i].dba = (u32)buffer;
     cmd_tbl->prdt_entry[i].dbc = (count * 512) - 1; // 512 bytes per sector
     cmd_tbl->prdt_entry[i].i = 0; // interrupt on completion
  
@@ -546,18 +546,18 @@ static void rebase_port(HBA_PORT *port, page_dir_t kernel_pd, page_allocator_t *
     stop_command_engine(port);	
  
     // point to Command List (1K)
-    port->clb = (uint32_t)port_memory_addr + 0;
+    port->clb = (u32)port_memory_addr + 0;
     port->clbu = 0;
  
     // point to Receiving FIS (256 bytes)
-    port->fb = (uint32_t)port_memory_addr + 1024;
+    port->fb = (u32)port_memory_addr + 1024;
     port->fbu = 0;
  
     // point to Command Table (32 entries of 256 bytes)
     HBA_CMD_HEADER *cmd_hdr = (HBA_CMD_HEADER *)(port->clb);
     for (int cmd_no = 0; cmd_no < 32; cmd_no++) {
         cmd_hdr[cmd_no].prdtl = 8; // how many PRDTs per command table
-        cmd_hdr[cmd_no].ctba = (uint32_t)port_memory_addr + 1024 + 256 + (cmd_no * 256);
+        cmd_hdr[cmd_no].ctba = (u32)port_memory_addr + 1024 + 256 + (cmd_no * 256);
         cmd_hdr[cmd_no].ctbau = 0;
     }
     
@@ -566,12 +566,12 @@ static void rebase_port(HBA_PORT *port, page_dir_t kernel_pd, page_allocator_t *
 
 // -------------------------------------------------------------------------------------------
 
-static error_t block_dev_read(block_device_t *dev, uint64_t lba, uint32_t count, void *buffer) {
+static error_t block_dev_read(block_device_t *dev, u64 lba, u32 count, void *buffer) {
     sata_private_data *priv_data = (sata_private_data *)dev->priv_data;
     return sata_rw_operation(true, priv_data->port, LOW_DWORD(lba), HIGH_DWORD(lba), count, buffer);
 }
 
-static error_t block_dev_write(block_device_t *dev, uint64_t lba, uint32_t count, const void *buffer) {
+static error_t block_dev_write(block_device_t *dev, u64 lba, u32 count, const void *buffer) {
     sata_private_data *priv_data = (sata_private_data *)dev->priv_data;
     return sata_rw_operation(false, priv_data->port, LOW_DWORD(lba), HIGH_DWORD(lba), count, (void *)buffer);
 }
@@ -591,7 +591,7 @@ static struct block_device_ops sata_ops = {
 // -----------------------------------------------------------------------------
 
 static error_t discover_and_register_serial_ata_storage_device(pci_device_t *pci_dev, page_dir_t kernel_pd, page_allocator_t *pa, memory_mapper_t *mm) {
-    uint32_t base_mem_register = pci_dev->config.headers.h00.bar5;
+    u32 base_mem_register = pci_dev->config.headers.h00.bar5;
 
     log_debug("base mem reg for sata is %x", base_mem_register);
     log_debug("interrupt pin %d, interrupt line %d", pci_dev->config.headers.h00.interrupt_pin, pci_dev->config.headers.h00.interrupt_line);
@@ -599,7 +599,7 @@ static error_t discover_and_register_serial_ata_storage_device(pci_device_t *pci
         return OK;
 
     // we must be able to "see" this memory
-    uint32_t abar_phys = pci_dev->config.headers.h00.bar5 & ~0xF; // clear flags
+    u32 abar_phys = pci_dev->config.headers.h00.bar5 & ~0xF; // clear flags
     size_t abar_pages = 1; // enough for HBA_MEM (often 4K–8K)
     error_t err = mm->map_fixed(mm, kernel_pd, abar_phys, abar_phys, abar_pages, VM_BIT_CACHE_DISABLE | VM_BIT_PWT | VM_BIT_GLOBAL | VM_BIT_RW);
     if (err) panic("Error %d (%s) mapping SATA memory", err, strerror(err));
@@ -611,8 +611,8 @@ static error_t discover_and_register_serial_ata_storage_device(pci_device_t *pci
         
         HBA_PORT *port = &memory->ports[port_no];
         log_debug("Port %d, status 0x%x (%bb), signature 0x%x", port_no, port->ssts, port->ssts, port->sig);
-        uint8_t interface_power_mgm = (port->ssts >> 8) & 0xF;
-        uint8_t device_detection = (port->ssts & 0xF);
+        u8 interface_power_mgm = (port->ssts >> 8) & 0xF;
+        u8 device_detection = (port->ssts & 0xF);
 
         if (interface_power_mgm != HBA_PORT_IPM_ACTIVE) {
             continue;

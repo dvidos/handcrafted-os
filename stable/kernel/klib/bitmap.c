@@ -4,44 +4,44 @@
 
 
 
-static bool bitmap_is_used(bitmap_t *bm, uint32_t bit) {
+static bool bitmap_is_used(bitmap_t *bm, u32 bit) {
     return (bm->words[bit / 64] >> (bit % 64)) & 1;
 }
 
-static bool bitmap_is_free(bitmap_t *bm, uint32_t bit) {
+static bool bitmap_is_free(bitmap_t *bm, u32 bit) {
     return ((bm->words[bit / 64] >> (bit % 64)) & 1) == 0;
 }
 
-static void bitmap_mark_used(bitmap_t *bm, uint32_t bit) {
+static void bitmap_mark_used(bitmap_t *bm, u32 bit) {
     bm->words[bit / 64] |= (1ULL << (bit % 64));
 }
 
-static void bitmap_mark_free(bitmap_t *bm, uint32_t bit) {
+static void bitmap_mark_free(bitmap_t *bm, u32 bit) {
     bm->words[bit / 64] &= ~(1ULL << (bit % 64));
 }
 
 static void bitmap_mark_all_used(bitmap_t *bm) {
-    for (uint32_t w = 0; w < bm->words_count; w++) {
+    for (u32 w = 0; w < bm->words_count; w++) {
         bm->words[w] = 0xFFFFFFFFFFFFFFFFLLU;
     }
 }
 
 static void bitmap_mark_all_free(bitmap_t *bm) {
-    for (uint32_t w = 0; w < bm->words_count; w++) {
+    for (u32 w = 0; w < bm->words_count; w++) {
         bm->words[w] = 0;
     }
 }
 
-static bool bitmap_find_next_free(bitmap_t *bm, uint32_t *bit) {
-    uint32_t start_word = bm->bit_hint / 64;
+static bool bitmap_find_next_free(bitmap_t *bm, u32 *bit) {
+    u32 start_word = bm->bit_hint / 64;
 
-    for (uint32_t w = start_word; w < bm->words_count; w++) {
+    for (u32 w = start_word; w < bm->words_count; w++) {
         if (bm->words[w] == UINT64_MAX)
             continue;
         
-        uint64_t word = bm->words[w];
-        uint32_t b = __builtin_ctzll(~word);
-        uint32_t index = (w * 64) + b;
+        u64 word = bm->words[w];
+        u32 b = __builtin_ctzll(~word);
+        u32 index = (w * 64) + b;
         if (index < bm->bits) {
             bm->bit_hint = index + 1;
             *bit = index;
@@ -50,13 +50,13 @@ static bool bitmap_find_next_free(bitmap_t *bm, uint32_t *bit) {
     }
 
     // wraparound
-    for (uint32_t w = 0; w < start_word; w++) {
+    for (u32 w = 0; w < start_word; w++) {
         if (bm->words[w] == UINT64_MAX)
             continue;
         
-        uint64_t word = bm->words[w];
-        uint32_t b = __builtin_ctzll(~word);
-        uint32_t index = (w * 64) + b;
+        u64 word = bm->words[w];
+        u32 b = __builtin_ctzll(~word);
+        u32 index = (w * 64) + b;
         if (index < bm->bits) {
             bm->bit_hint = index + 1;
             *bit = index;
@@ -87,7 +87,7 @@ static bitmap_ops ops = {
     .destroy        = bitmap_destroy
 };
 
-bitmap_t *create_bitmap(uint32_t bits, size_t bytes_count) {
+bitmap_t *create_bitmap(u32 bits, size_t bytes_count) {
     bitmap_t *bm = kmalloc(sizeof(bitmap_t));
 
     bm->bits = bits;
@@ -95,10 +95,10 @@ bitmap_t *create_bitmap(uint32_t bits, size_t bytes_count) {
 
     // we may allocate more, to simplify load/save
     bm->bytes_count = bytes_count;
-    size_t min_bytes = bm->words_count * sizeof(uint64_t);
+    size_t min_bytes = bm->words_count * sizeof(u64);
     bm->words = kmalloc(bytes_count > min_bytes ? bytes_count : min_bytes);
 
-    memset(bm->words, 0, bm->words_count * sizeof(uint64_t));
+    memset(bm->words, 0, bm->words_count * sizeof(u64));
     bm->bit_hint = 0;
 
     bm->ops = &ops;

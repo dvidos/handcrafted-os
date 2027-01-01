@@ -364,7 +364,7 @@ static const GBitmapGlyph adobe_helvetica_oblique_24_glyphs[96] = {
     { 3059U, 7U, 24U, 1, 19, 6U }, /* U+007C */
     { 3083U, 10U, 24U, -1, 19, 9U }, /* U+007D */
     { 3131U, 11U, 4U, 3, 9, 14U }, /* U+007E */
-    { 0U, 112U, 47U, 116, -68, 40U } /* U+007F */
+    { 0U, 112U, 31U, 62, -124, 144U } /* U+007F */
 };
 
 const GBitmapFont adobe_helvetica_oblique_24 = {

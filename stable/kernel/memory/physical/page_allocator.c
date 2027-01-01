@@ -9,15 +9,15 @@ MODULE("PG_ALLOC", LOG_LEVEL_WARN);
 
 
 typedef struct page_allocator_data {
-    uint64_t highest_memory_address;
-    uint32_t num_pages;
+    u64 highest_memory_address;
+    u32 num_pages;
 
     // pointer to array of 1M of 16 bit pointers (total 2MB of memory)
     // the array may be page aligned in size, but we care about [ 0..(num_pages-1) ]
-    uint16_t *page_counters;
+    u16 *page_counters;
 
     // which page to check next
-    uint32_t next_allocation_hint; 
+    u32 next_allocation_hint; 
 } page_allocator_data_t;
 
 #define COUNTER_FREE                 0        // the page is unused [1..MAX_SHARED] is used
@@ -37,11 +37,11 @@ static inline bool is_valid_page_no(page_allocator_data_t *data, size_t page_no)
     return page_no > 0 && page_no < data->num_pages;
 }
 
-static inline uint16_t page_counter_value(page_allocator_data_t *data, size_t page_no) {
+static inline u16 page_counter_value(page_allocator_data_t *data, size_t page_no) {
     return data->page_counters[page_no];
 }
 
-static inline uint16_t *page_counter_ptr(page_allocator_data_t *data, size_t page_no) {
+static inline u16 *page_counter_ptr(page_allocator_data_t *data, size_t page_no) {
     return &data->page_counters[page_no];
 }
 
@@ -50,22 +50,22 @@ static inline bool is_page_free(page_allocator_data_t *data, size_t page_no) {
 }
 
 static inline bool is_page_allocated(page_allocator_data_t *data, size_t page_no) {
-    uint16_t counter = page_counter_value(data, page_no);
+    u16 counter = page_counter_value(data, page_no);
     return (counter > COUNTER_FREE) && (counter <= COUNTER_MAX_SHARED);
 }
 
 static inline bool is_page_reserved(page_allocator_data_t *data, size_t page_no) {
-    uint16_t counter = page_counter_value(data, page_no);
+    u16 counter = page_counter_value(data, page_no);
     return (counter == COUNTER_KERNEL_RESERVED || counter == COUNTER_SYSTEM_UNAVAILABLE);
 }
 
-static inline void set_page_counter(page_allocator_data_t *data, size_t page_no, uint16_t value) {
-    uint16_t *ptr = page_counter_ptr(data, page_no);
+static inline void set_page_counter(page_allocator_data_t *data, size_t page_no, u16 value) {
+    u16 *ptr = page_counter_ptr(data, page_no);
     *ptr = value;
 }
 
 static inline bool are_consecutive_pages_free(page_allocator_data_t *data, size_t first_page_no, size_t num_pages) {
-    uint16_t *ptr = page_counter_ptr(data, first_page_no);
+    u16 *ptr = page_counter_ptr(data, first_page_no);
     while (num_pages-- > 0) {
         if (*ptr++ != COUNTER_FREE)
             return false;
@@ -74,18 +74,18 @@ static inline bool are_consecutive_pages_free(page_allocator_data_t *data, size_
     return true;
 }
 
-static inline void set_consecutive_pages_value(page_allocator_data_t *data, size_t first_page_no, size_t num_pages, uint16_t value) {
-    uint16_t *ptr = page_counter_ptr(data, first_page_no);
+static inline void set_consecutive_pages_value(page_allocator_data_t *data, size_t first_page_no, size_t num_pages, u16 value) {
+    u16 *ptr = page_counter_ptr(data, first_page_no);
     while (num_pages-- > 0) {
         *ptr++ = value;
     }
 }
 
-static inline void set_mem_counter_value(page_allocator_data_t *data, mem_t region, uint16_t value) {
+static inline void set_mem_counter_value(page_allocator_data_t *data, mem_t region, u16 value) {
     set_consecutive_pages_value(data, ADDR_TO_PAGE_NO(region.addr), SIZE_TO_NUM_PAGES(region.size), value);
 }
 
-static inline void set_mem_list_counter_value(page_allocator_data_t *data, mem_list_t list, uint16_t value) {
+static inline void set_mem_list_counter_value(page_allocator_data_t *data, mem_list_t list, u16 value) {
     if (list.items == NULL || list.count == 0)
         return;
     for (size_t s = 0; s < list.count; s++)
@@ -99,7 +99,7 @@ static phys_addr_t page_allocator_allocate(page_allocator_t *self, size_t num_pa
     // initializes usage counter to 1
     ASSERT(self != NULL && self->private_data != NULL);
     page_allocator_data_t *data = (page_allocator_data_t *)self->private_data;
-    uint32_t first_page_no = 0;
+    u32 first_page_no = 0;
 
     if (num_pages == 0 || num_pages > data->num_pages)
         return 0;
@@ -142,7 +142,7 @@ static error_t page_allocator_retain(page_allocator_t *self, phys_addr_t addr, s
     // increases usage counter by 1, used by processes sharing memory page
     ASSERT(self != NULL && self->private_data != NULL);
     page_allocator_data_t *data = (page_allocator_data_t *)self->private_data;
-    uint32_t first_page_no = ADDR_TO_PAGE_NO(addr);
+    u32 first_page_no = ADDR_TO_PAGE_NO(addr);
 
     if (first_page_no == 0 || num_pages == 0)
         return ERR_INVALID_ARG;
@@ -153,7 +153,7 @@ static error_t page_allocator_retain(page_allocator_t *self, phys_addr_t addr, s
 
     // validate all pages before any changes
     size_t remain = num_pages;
-    uint16_t *ptr = page_counter_ptr(data, first_page_no);
+    u16 *ptr = page_counter_ptr(data, first_page_no);
     while (remain-- > 0) {
         if (*ptr == COUNTER_SYSTEM_UNAVAILABLE) {
             log_error("Asked to retain a memory with a system reserved page, addr=0x%x, num_pages=%u", addr, num_pages);
@@ -188,7 +188,7 @@ static error_t page_allocator_release(page_allocator_t *self, phys_addr_t addr, 
     // decreases usage counter by 1, used by processes sharing memory page
     ASSERT(self != NULL && self->private_data != NULL);
     page_allocator_data_t *data = (page_allocator_data_t *)self->private_data;
-    uint32_t first_page_no = ADDR_TO_PAGE_NO(addr);
+    u32 first_page_no = ADDR_TO_PAGE_NO(addr);
 
     if (first_page_no == 0 || num_pages == 0)
         return ERR_INVALID_ARG;
@@ -199,7 +199,7 @@ static error_t page_allocator_release(page_allocator_t *self, phys_addr_t addr, 
 
     // validate all pages before any changes
     size_t remain = num_pages;
-    uint16_t *ptr = page_counter_ptr(data, first_page_no);
+    u16 *ptr = page_counter_ptr(data, first_page_no);
     while (remain-- > 0) {
         if (*ptr == COUNTER_SYSTEM_UNAVAILABLE) {
             log_error("Asked to release a memory with a system reserved page, addr=0x%x, num_pages=%u", addr, num_pages);
@@ -231,16 +231,16 @@ static error_t page_allocator_release(page_allocator_t *self, phys_addr_t addr, 
 static page_allocator_t static_page_allocator;
 static page_allocator_data_t static_allocator_data; // allocated in data segment to avoid needing a heap
 
-size_t page_allocator_workspace_needed(uint64_t highest_memory_address) {
+size_t page_allocator_workspace_needed(u64 highest_memory_address) {
     size_t num_pages = SIZE_TO_NUM_PAGES(highest_memory_address);
-    size_t workspace = num_pages * sizeof(uint16_t);
+    size_t workspace = num_pages * sizeof(u16);
     return round_up_4k(workspace);
 }
 
 static void page_allocator_initialize(
     page_allocator_t *allocator,
     page_allocator_data_t *data,
-    uint64_t highest_memory_address,  // what is the highest memory address? (exclusive)
+    u64 highest_memory_address,  // what is the highest memory address? (exclusive)
     mem_t workspace,                  // inside kernel, predefined 2MB for counters, later identity mapped
     mem_list_t available_regions,     // from BIOS discovery
     mem_list_t reserved_regions       // kernel, etc
@@ -278,7 +278,7 @@ static void page_allocator_initialize(
 }
 
 page_allocator_t *create_page_allocator(
-    uint64_t highest_memory_address,  // what is the highest memory address? (exclusive)
+    u64 highest_memory_address,  // what is the highest memory address? (exclusive)
     mem_t workspace,                  // inside kernel, predefined 2MB for counters, later identity mapped
     mem_list_t available_regions,     // from BIOS discovery
     mem_list_t reserved_regions       // kernel, etc
@@ -299,14 +299,14 @@ page_allocator_t *create_page_allocator(
 #ifdef INCLUDE_UNIT_TESTS
 
 #define UNIT_TESTS_PAGE_COUNT        16    // good enough for allocate, retain, release tests
-#define UNIT_TESTS_WORKSPACE_SIZE    (UNIT_TESTS_PAGE_COUNT * sizeof(uint16_t))
+#define UNIT_TESTS_WORKSPACE_SIZE    (UNIT_TESTS_PAGE_COUNT * sizeof(u16))
 #define UNIT_TESTS_HIGHEST_ADDRESS   (UNIT_TESTS_PAGE_COUNT * PAGE_SIZE)
 
 #define MEM_LIST(mem_arr)            (mem_list_t){ .items = mem_arr, .count = array_len(mem_arr) }
 #define MEM_LIST_EMPTY()             (mem_list_t){ .items = NULL, .count = 0 }
 
 // one statically allocated page (in .bss) for counters for unit tests
-static uint8_t unit_test_workspace[round_up_4k(UNIT_TESTS_WORKSPACE_SIZE)];
+static u8 unit_test_workspace[round_up_4k(UNIT_TESTS_WORKSPACE_SIZE)];
 
 static void init_test_allocator(
     page_allocator_t *allocator,
@@ -624,7 +624,7 @@ static void test_multi_page_retain_release_atomicity() {
 static void test_top_boundary_and_hint_wraparound() {
     page_allocator_t allocator;
     page_allocator_data_t data;
-    uint64_t last_page_addr = PAGE_NO_TO_ADDR(UNIT_TESTS_PAGE_COUNT - 1);
+    u64 last_page_addr = PAGE_NO_TO_ADDR(UNIT_TESTS_PAGE_COUNT - 1);
     mem_t available[] = {
         { .addr = 0x1000, .size = 0x1000 },
         { .addr = last_page_addr, .size = PAGE_SIZE }

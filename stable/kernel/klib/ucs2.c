@@ -2,7 +2,7 @@
 #include "../include/bits.h"
 
 // how about endianness?
-typedef uint16_t ucs2char;
+typedef u16 ucs2char;
 
 int ucs2len(ucs2char *str) {
     int len = 0;
@@ -26,13 +26,13 @@ void ucs2set(ucs2char *str, ucs2char c, int num_chars) {
         *str++ = c;
 }
 
-void ucs2toa(ucs2char *ucs2, uint8_t *ascii) {
+void ucs2toa(ucs2char *ucs2, u8 *ascii) {
     while (*ucs2 != 0)
         *ascii++ = LOW_BYTE(*ucs2++);
     *ascii = 0;
 }
 
-void atoucs2(uint8_t *ascii, ucs2char *ucs2) {
+void atoucs2(u8 *ascii, ucs2char *ucs2) {
     while (*ascii != 0)
         *ucs2++ = (ucs2char)*ascii++;
     *ucs2 = 0;

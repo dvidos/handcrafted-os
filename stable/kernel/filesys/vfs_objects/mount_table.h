@@ -23,7 +23,7 @@ struct mount_entry {
     inode_t root_dir;
 
     // options
-    uint32_t flags;  // see VFS_MOUNT_*
+    u32 flags;  // see VFS_MOUNT_*
     int ref_count;
 
     mount_entry_t *next; // for mtab list

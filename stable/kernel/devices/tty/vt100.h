@@ -26,7 +26,7 @@ typedef struct vt100 {
     int saved_col;
 
     // Default text attributes
-    uint8_t default_attr;
+    u8 default_attr;
 } vt100_t;
 
 // Function to create and initialize a VT100 emulator instance

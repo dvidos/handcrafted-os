@@ -296,8 +296,8 @@ static void populate_kernel_memory_map(boot_info_t *info, int kernel_reserved_me
 
     // find highest memory address of machine, cap at 4GB
     map->machine_max_memory_address = 0;
-    for (uint32_t i = 0; i < info->mem.count; i++) {
-        uint64_t entry_top64 = info->mem.entries[i].base + info->mem.entries[i].length - 1;
+    for (u32 i = 0; i < info->mem.count; i++) {
+        u64 entry_top64 = info->mem.entries[i].base + info->mem.entries[i].length - 1;
         if (entry_top64 > map->machine_max_memory_address)
             map->machine_max_memory_address = entry_top64;
     }
@@ -403,7 +403,7 @@ static void bootstrap_kernel_pd_and_start_paging(kernel_memory_map_t *map, pagin
         
         // find current PD entry
         int pd_index = vm_page_dir_index(kern_page_addr);
-        uint32_t pd_entry = vm_get_entry(map->kernel_page_dir, pd_index);
+        u32 pd_entry = vm_get_entry(map->kernel_page_dir, pd_index);
 
         // ensure page table is present
         if (!vm_is_entry_present(pd_entry)) {
@@ -431,7 +431,7 @@ static void print_stage2_boot_info(boot_info_t *info) {
     log_info("- machine memory map (total of %u entries)", info->mem.count);
     log_info("    No              Address               Length  Type  ACPI");
     //             00  0x12345678-12345678  0x12345678-12345678  1234  1234
-    for (uint32_t i = 0; i < info->mem.count; i++) {
+    for (u32 i = 0; i < info->mem.count; i++) {
         e820_memory_entry *mm = &info->mem.entries[i];
         log_info("    %2u  0x%08x-%08x  0x%08x-%08x  %4u  %4u", 
             i,

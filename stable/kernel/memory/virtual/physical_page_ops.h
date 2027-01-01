@@ -11,8 +11,8 @@ struct physical_page_ops_t {
     void     (*clear)(physical_page_ops_t *ops, phys_addr_t paddr);
     void     (*read)(physical_page_ops_t *ops, phys_addr_t paddr, size_t offset, void *buffer, size_t size);
     void     (*write)(physical_page_ops_t *ops, phys_addr_t paddr, size_t offset, const void *buffer, size_t size);
-    uint32_t (*get_entry)(physical_page_ops_t *ops, phys_addr_t paddr, uint32_t index);
-    void     (*set_entry)(physical_page_ops_t *ops, phys_addr_t paddr, uint32_t index, uint32_t value);
+    u32 (*get_entry)(physical_page_ops_t *ops, phys_addr_t paddr, u32 index);
+    void     (*set_entry)(physical_page_ops_t *ops, phys_addr_t paddr, u32 index, u32 value);
     void     (*copy)(physical_page_ops_t *ops, phys_addr_t pdest, phys_addr_t psource);
 
     void *private_data;

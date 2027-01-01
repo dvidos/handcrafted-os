@@ -15,27 +15,27 @@
 #define VGA_HEIGHT 25
 
 
-uint8_t screen_row;
-uint8_t screen_column;
-uint8_t screen_color;
-uint8_t *screen_memory;
+u8 screen_row;
+u8 screen_column;
+u8 screen_color;
+u8 *screen_memory;
 
-static inline uint8_t vga_entry_color(uint8_t fg, uint8_t bg) { return fg | bg << 4; }
+static inline u8 vga_entry_color(u8 fg, u8 bg) { return fg | bg << 4; }
 
-static inline void put_char(int col, int row, uint8_t chr) { screen_memory[(row * VGA_WIDTH + col) * 2] = chr; }
-static inline uint8_t get_char(int col, int row) { return screen_memory[(row * VGA_WIDTH + col) * 2]; }
-static inline void put_color(int col, int row, uint8_t color) { screen_memory[(row * VGA_WIDTH + col) * 2 + 1] = color; }
-static inline uint8_t get_color(int col, int row) { return screen_memory[(row * VGA_WIDTH + col) * 2 + 1]; }
+static inline void put_char(int col, int row, u8 chr) { screen_memory[(row * VGA_WIDTH + col) * 2] = chr; }
+static inline u8 get_char(int col, int row) { return screen_memory[(row * VGA_WIDTH + col) * 2]; }
+static inline void put_color(int col, int row, u8 color) { screen_memory[(row * VGA_WIDTH + col) * 2 + 1] = color; }
+static inline u8 get_color(int col, int row) { return screen_memory[(row * VGA_WIDTH + col) * 2 + 1]; }
 
 static inline int get_offset(int col, int row) { return 2 * (row * VGA_WIDTH + col); }
 static inline void get_row_col(int *col, int *row, int offset) { *col = offset % (VGA_WIDTH*2); *row = offset / (VGA_WIDTH*2); }
 
 
 struct vga_char {
-    uint8_t blink: 1;
-    uint8_t bgcolor: 3;
-    uint8_t fg_color: 4;
-    uint8_t character: 8;
+    u8 blink: 1;
+    u8 bgcolor: 3;
+    u8 fg_color: 4;
+    u8 character: 8;
 } __attribute__((packed));
 
 // hopefully we can support the following:
@@ -55,7 +55,7 @@ struct vga_char {
 
 void screen_init(void) {
 	screen_color = vga_entry_color(VGA_COLOR_LIGHT_GREY, VGA_COLOR_BLACK);
-	screen_memory = (uint8_t *)0xB8000;
+	screen_memory = (u8 *)0xB8000;
     for (int i = 0; i < (VGA_WIDTH * VGA_HEIGHT) * 2; i += 2) {
         #pragma GCC diagnostic ignored "-Wstringop-overflow"
         screen_memory[i] = ' ';
@@ -74,14 +74,14 @@ inline int screen_cols() {
     return VGA_WIDTH;
 }
 
-void screen_get_cursor(uint8_t *row, uint8_t *col) {
+void screen_get_cursor(u8 *row, u8 *col) {
     /* Use the VGA ports to get the current cursor position
      * 1. Ask for high byte of the cursor offset (data 14)
      * 2. Ask for low byte (data 15)
      */
-    // uint16_t offset = 0;
+    // u16 offset = 0;
     // outb(REG_SCREEN_CTRL, 14);
-    // offset += (uint16_t)inb(REG_SCREEN_DATA) << 8;
+    // offset += (u16)inb(REG_SCREEN_DATA) << 8;
     // outb(REG_SCREEN_CTRL, 15);
     // offset += inb(REG_SCREEN_DATA);
     // if (row != NULL)
@@ -96,11 +96,11 @@ void screen_get_cursor(uint8_t *row, uint8_t *col) {
         *col = screen_column;
 }
 
-void screen_set_cursor(uint8_t row, uint8_t col) {
+void screen_set_cursor(u8 row, u8 col) {
     screen_row = row;
     screen_column = col;
 
-    uint16_t offset = row * VGA_WIDTH + col;    
+    u16 offset = row * VGA_WIDTH + col;    
     outb(REG_SCREEN_CTRL, 14);
     outb(REG_SCREEN_DATA, HIGH_BYTE(offset));
     outb(REG_SCREEN_CTRL, 15);
@@ -122,21 +122,21 @@ void screen_hide_cursor() {
     outb(0x3D5, 0x20); // Set bit 5 to disable cursor
 }
 
-uint8_t screen_get_color() {
+u8 screen_get_color() {
 	return screen_color;
 }
 
-void screen_set_color(uint8_t color) {
+void screen_set_color(u8 color) {
 	screen_color = color;
 }
 
-inline void screen_draw_char_at(char c, uint8_t color, uint8_t col, uint8_t row) {
+inline void screen_draw_char_at(char c, u8 color, u8 col, u8 row) {
     int index = (row * VGA_WIDTH + col) * 2;
 	screen_memory[index++] = c;
     screen_memory[index++] = color;
 }
 
-void screen_draw_str_at(const char *str, uint8_t color, uint8_t col, uint8_t row) {
+void screen_draw_str_at(const char *str, u8 color, u8 col, u8 row) {
     int index = (row * VGA_WIDTH + col) * 2;
     while (*str != '\0') {
     	screen_memory[index++] = *str;
@@ -145,12 +145,12 @@ void screen_draw_str_at(const char *str, uint8_t color, uint8_t col, uint8_t row
     }
 }
 
-void screen_draw_full_row(char c, uint8_t color, uint8_t row) {
+void screen_draw_full_row(char c, u8 color, u8 row) {
     for (int i = 0; i < VGA_WIDTH; i++)
         screen_draw_char_at(c, color, i, row);
 }
 
-void screen_copy_buffer_to_screen(char *buffer, int length, uint8_t col, uint8_t row) {
+void screen_copy_buffer_to_screen(char *buffer, int length, u8 col, u8 row) {
     int index = (row * VGA_WIDTH + col) * 2;
     while (length-- > 0) {
     	screen_memory[index++] = *buffer++;

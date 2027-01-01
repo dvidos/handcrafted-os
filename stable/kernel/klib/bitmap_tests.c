@@ -9,11 +9,11 @@ MODULE("BMTST", LOG_LEVEL_INFO);
 
 
 // Helper to create and initialize a bitmap for tests
-static bitmap_t *create_test_bitmap(uint32_t bits, size_t bytes_count) {
+static bitmap_t *create_test_bitmap(u32 bits, size_t bytes_count) {
     bitmap_t *bm = create_bitmap(bits, bytes_count);
     ASSERT(bm != NULL);
     // Ensure it's initialized to all free
-    for (uint32_t i = 0; i < bm->words_count; i++) {
+    for (u32 i = 0; i < bm->words_count; i++) {
         ASSERT(bm->words[i] == 0);
     }
     return bm;
@@ -24,7 +24,7 @@ static void test_creation_destruction() {
     log_info("Running test_creation_destruction...");
 
     // Test with exact bytes_count
-    uint32_t bits1 = 64;
+    u32 bits1 = 64;
     size_t bytes1 = (bits1 + 7) / 8;
     bitmap_t *bm1 = create_test_bitmap(bits1, bytes1);
     ASSERT(bm1->bits == bits1);
@@ -34,7 +34,7 @@ static void test_creation_destruction() {
     bm1->ops->destroy(bm1);
 
     // Test with larger bytes_count
-    uint32_t bits2 = 120; // Needs 2 words (128 bits)
+    u32 bits2 = 120; // Needs 2 words (128 bits)
     size_t bytes2 = 32; // More than 16 bytes needed for 2 words
     bitmap_t *bm2 = create_test_bitmap(bits2, bytes2);
     ASSERT(bm2->bits == bits2);
@@ -54,11 +54,11 @@ static void test_creation_destruction() {
 static void test_basic_bit_operations() {
     log_info("Running test_basic_bit_operations...");
 
-    uint32_t bits = 128; // 2 words
+    u32 bits = 128; // 2 words
     bitmap_t *bm = create_test_bitmap(bits, 0); // 0 for bytes_count will make it minimum
     
     // Test initial state
-    for (uint32_t i = 0; i < bits; i++) {
+    for (u32 i = 0; i < bits; i++) {
         ASSERT(bm->ops->is_free(bm, i));
         ASSERT(!bm->ops->is_used(bm, i));
     }
@@ -95,29 +95,29 @@ static void test_basic_bit_operations() {
 static void test_bulk_operations() {
     log_info("Running test_bulk_operations...");
 
-    uint32_t bits = 192; // 3 words
+    u32 bits = 192; // 3 words
     bitmap_t *bm = create_test_bitmap(bits, 0);
 
     // Mark all used
     bm->ops->mark_all_used(bm);
-    for (uint32_t i = 0; i < bits; i++) {
+    for (u32 i = 0; i < bits; i++) {
         ASSERT(bm->ops->is_used(bm, i));
         ASSERT(!bm->ops->is_free(bm, i));
     }
     // Check that words are correctly set to all ones
-    for (uint32_t i = 0; i < bm->words_count; i++) {
+    for (u32 i = 0; i < bm->words_count; i++) {
         ASSERT(bm->words[i] == UINT64_MAX);
     }
 
 
     // Mark all free
     bm->ops->mark_all_free(bm);
-    for (uint32_t i = 0; i < bits; i++) {
+    for (u32 i = 0; i < bits; i++) {
         ASSERT(bm->ops->is_free(bm, i));
         ASSERT(!bm->ops->is_used(bm, i));
     }
     // Check that words are correctly set to all zeros
-    for (uint32_t i = 0; i < bm->words_count; i++) {
+    for (u32 i = 0; i < bm->words_count; i++) {
         ASSERT(bm->words[i] == 0);
     }
 
@@ -129,9 +129,9 @@ static void test_bulk_operations() {
 static void test_find_next_free() {
     log_info("Running test_find_next_free...");
 
-    uint32_t bits = 128; // 2 words
+    u32 bits = 128; // 2 words
     bitmap_t *bm = create_test_bitmap(bits, 0);
-    uint32_t found_bit;
+    u32 found_bit;
 
     // Find first free bit (should be 0)
     ASSERT(bm->ops->find_next_free(bm, &found_bit));
@@ -150,7 +150,7 @@ static void test_find_next_free() {
     ASSERT(found_bit == 2); // Still finds 2
 
     // Fill up the first word
-    for (uint32_t i = 0; i < 64; i++) {
+    for (u32 i = 0; i < 64; i++) {
         if (i == 0 || i == 1) continue; // Already marked
         bm->ops->mark_used(bm, i);
     }
@@ -169,7 +169,7 @@ static void test_find_next_free() {
     bm->ops->mark_all_free(bm);
     bm->ops->mark_used(bm, 0);
     bm->ops->mark_used(bm, 1);
-    for (uint32_t i = 10; i < bits; i++) { // Mark most bits from 10 onwards
+    for (u32 i = 10; i < bits; i++) { // Mark most bits from 10 onwards
         bm->ops->mark_used(bm, i);
     }
 
@@ -186,9 +186,9 @@ static void test_find_next_free() {
 static void test_edge_cases() {
     log_info("Running test_edge_cases...");
 
-    uint32_t bits_partial_word = 70; // Fills 1 word + 6 bits in the next
+    u32 bits_partial_word = 70; // Fills 1 word + 6 bits in the next
     bitmap_t *bm_partial = create_test_bitmap(bits_partial_word, 0);
-    uint32_t found_bit;
+    u32 found_bit;
 
     // Test marking/checking bits in the partial word
     bm_partial->ops->mark_used(bm_partial, 69);
@@ -213,7 +213,7 @@ static void test_edge_cases() {
     ASSERT(!bm_partial->ops->find_next_free(bm_partial, &found_bit)); // All valid bits used
     
     bm_partial->ops->mark_all_free(bm_partial);
-    for (uint32_t i = 0; i < bits_partial_word; i++) {
+    for (u32 i = 0; i < bits_partial_word; i++) {
         bm_partial->ops->mark_used(bm_partial, i);
     }
     ASSERT(!bm_partial->ops->find_next_free(bm_partial, &found_bit)); // All valid bits used

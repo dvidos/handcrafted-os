@@ -3,7 +3,7 @@
 
 
 // this for binary messages (structs memcopied)
-#define IPC_BYTES_SIZE     (6*sizeof(uint32_t))
+#define IPC_BYTES_SIZE     (6*sizeof(u32))
 
 
 typedef enum ipc_header_flags {
@@ -14,23 +14,23 @@ typedef enum ipc_header_flags {
 
 typedef struct ipc_message {
     struct {
-        uint32_t sender;
-        uint32_t flags;
+        u32 sender;
+        u32 flags;
     } header;
 
-    int16_t msg_no;         // application dependent
-    int16_t reply_status;   // used in reply, as in RPC
+    i16 msg_no;         // application dependent
+    i16 reply_status;   // used in reply, as in RPC
 
     union {
         struct {
-            int32_t n1;
-            int32_t n2;
-            int32_t n3;
-            int32_t n4;
-            int32_t n5;
-            int32_t n6;
+            i32 n1;
+            i32 n2;
+            i32 n3;
+            i32 n4;
+            i32 n5;
+            i32 n6;
         } args;
-        uint8_t bytes[IPC_BYTES_SIZE];
+        u8 bytes[IPC_BYTES_SIZE];
     };
 } ipc_message_t;
 

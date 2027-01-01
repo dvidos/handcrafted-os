@@ -141,7 +141,7 @@ force_jump_to_user_proc:
 
 
 
-; extern void switch_inside_c_function(uint32_t *old_esp_ptr, uint32_t new_esp, uint32_t new_cr3, uint32_t new_esp0);
+; extern void switch_inside_c_function(u32 *old_esp_ptr, u32 new_esp, u32 new_cr3, u32 new_esp0);
 [global switch_inside_c_function]
 [extern tss_address]
 switch_inside_c_function:

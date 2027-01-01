@@ -1,3 +1,4 @@
+#include "../include/uapi/base.h"
 #include "../include/va_list.h"
 #include "../drivers/screen.h"
 #include "../memory/kheap/kheap.h"
@@ -213,7 +214,7 @@ void ultoa(unsigned long num, char *buffer, int base) {
     reverse(buffer, pos);
 }
 
-void u64toa(uint64_t num, char *buffer, int base) {
+void u64toa(u64 num, char *buffer, int base) {
 
     if (num == 0) {
         buffer[0] = '0';
@@ -472,7 +473,7 @@ void vsprintfn(char *buffer, int buffsize, const char *format, va_list args) {
     bool is_64bits = false;
     long l;
     unsigned long ul;
-    uint64_t u64;
+    u64 num64;
     char *ptr;
     char content[100]; // we may print at least 32 bits numbers in binary
 
@@ -533,8 +534,8 @@ void vsprintfn(char *buffer, int buffsize, const char *format, va_list args) {
                 break;
             case 'u': // unsigned decimal
                 if (is_64bits) {
-                    u64 = va_arg(args, uint64_t);
-                    u64toa(u64, content, 10);
+                    num64 = va_arg(args, u64);
+                    u64toa(num64, content, 10);
                 } else {
                     ul = (unsigned int)va_arg(args, unsigned int);
                     ultoa(ul, content, 10);
@@ -543,8 +544,8 @@ void vsprintfn(char *buffer, int buffsize, const char *format, va_list args) {
                 break;
             case 'x': // hex
                 if (is_64bits) {
-                    u64 = va_arg(args, uint64_t);
-                    u64toa(u64, content, 16);
+                    num64 = va_arg(args, u64);
+                    u64toa(num64, content, 16);
                 } else {
                     ul = (unsigned long)va_arg(args, unsigned int);
                     ultoa(ul, content, 16);
@@ -608,7 +609,7 @@ int toupper(int c) {
 
 // convert a UCS-2 string to an old-style C string, as possible
 void ucs2str_to_cstr(char *ucs2str, char *cstr) {
-    uint16_t ucs2_char = *(uint16_t *)ucs2str;
+    u16 ucs2_char = *(u16 *)ucs2str;
     while (ucs2_char != 0x0000) {
         if (ucs2_char >= 0x20 && ucs2_char <= 0x7e) {
             // simple ascii char
@@ -618,7 +619,7 @@ void ucs2str_to_cstr(char *ucs2str, char *cstr) {
             *cstr++ = '?';
         }
         ucs2str += 2;
-        ucs2_char = *(uint16_t *)ucs2str;
+        ucs2_char = *(u16 *)ucs2str;
     }
     *cstr = '\0';
 }

@@ -15,27 +15,27 @@ MODULE("ATA_BLK", LOG_LEVEL_WARN);
 // heavily influenced (read: copied) from here https://wiki.osdev.org/PCI_IDE_Controller
 // and here: https://github.com/HaontCorporation/os365/blob/master/hdd.h
 
-static volatile uint8_t ide_irq_invoked = 0; // supposedly we turn this to 1 in interrupt handler
+static volatile u8 ide_irq_invoked = 0; // supposedly we turn this to 1 in interrupt handler
 
 // for primary / secondary channel
 struct ide_channel {
-   uint16_t base_port;  // I/O Base.
-   uint16_t ctrl_port;  // Control Base
-   uint16_t bus_master_ide; // Bus Master IDE
-   uint8_t  nIEN;  // nIEN (No Interrupt);
+   u16 base_port;  // I/O Base.
+   u16 ctrl_port;  // Control Base
+   u16 bus_master_ide; // Bus Master IDE
+   u8  nIEN;  // nIEN (No Interrupt);
 };
 
 // for the four drives
 struct ide_drive {
-   uint8_t  detected;     // 0 (Empty) or 1 (This drive really exists).
-   uint8_t  channel_no;   // 0 (Primary channel) or 1 (Secondary channel).
-   uint8_t  master_slave; // 0 (Master drive) or 1 (Slave drive).
-   uint16_t type;         // 0: ATA, 1:ATAPI.
-   uint16_t signature;    // drive signature
-   uint16_t capabilities; // Features.
-   uint32_t command_sets; // Command Sets Supported.
-   uint32_t size;         // size in Sectors.
-   uint8_t  model[41];    // model in string.
+   u8  detected;     // 0 (Empty) or 1 (This drive really exists).
+   u8  channel_no;   // 0 (Primary channel) or 1 (Secondary channel).
+   u8  master_slave; // 0 (Master drive) or 1 (Slave drive).
+   u16 type;         // 0: ATA, 1:ATAPI.
+   u16 signature;    // drive signature
+   u16 capabilities; // Features.
+   u32 command_sets; // Command Sets Supported.
+   u32 size;         // size in Sectors.
+   u8  model[41];    // model in string.
 };
 
 
@@ -139,7 +139,7 @@ typedef struct ata_private_data {
 
 
 // write a value to a register of a channel, e.g. write_register(PRIMARY_CHANNEL, ATA_REG_COMMAND, ATA_CMD_WRITE_PIO)
-static void write_register(struct ide_channel *channel, uint8_t reg_no, uint8_t value) {
+static void write_register(struct ide_channel *channel, u8 reg_no, u8 value) {
 
     if (reg_no > 0x07 && reg_no < 0x0C)
         write_register(channel, ATA_REG_CONTROL, 0x80 | channel->nIEN);
@@ -154,8 +154,8 @@ static void write_register(struct ide_channel *channel, uint8_t reg_no, uint8_t 
 }
 
 // read a register in a channel (e.g. read_register(PRIMARY_CHANNEL, ATA_REG_STATUS))
-static uint8_t read_register(struct ide_channel *channel, uint8_t reg_no) {
-    uint8_t result = 0;
+static u8 read_register(struct ide_channel *channel, u8 reg_no) {
+    u8 result = 0;
 
     if (reg_no > 0x07 && reg_no < 0x0C)
         write_register(channel, ATA_REG_CONTROL, 0x80 | channel->nIEN);
@@ -173,8 +173,8 @@ static uint8_t read_register(struct ide_channel *channel, uint8_t reg_no) {
 
 // the following reads a number of dwords in PIO mode, useful for IDENTITY
 // the buffer can be a char buffer, but we read 32-bit values from the ports
-static void read_buffer_pio(struct ide_channel *channel, uint8_t reg_no, uint32_t *buffer, uint32_t dwords) {
-    uint32_t result = 0;
+static void read_buffer_pio(struct ide_channel *channel, u8 reg_no, u32 *buffer, u32 dwords) {
+    u32 result = 0;
 
     if (reg_no > 0x07 && reg_no < 0x0C)
         write_register(channel, ATA_REG_CONTROL, 0x80 | channel->nIEN);
@@ -207,7 +207,7 @@ static error_t poll(struct ide_channel *channel, bool advanced_check) {
 
     // this is helpful for some commands
     if (advanced_check) {
-        uint8_t state = read_register(channel, ATA_REG_STATUS); 
+        u8 state = read_register(channel, ATA_REG_STATUS); 
 
         // check for error
         if (state & ATA_SR_ERR)
@@ -234,20 +234,20 @@ static error_t poll(struct ide_channel *channel, bool advanced_check) {
    selector is the segment selector to read from, or write to.
    edi is the offset in that segment. (the memory address for the data buffer)
 */
-static error_t ata_rw_operation(driver_data_t *data, uint8_t direction, uint8_t drive_no, uint32_t lba, uint8_t numsects, uint16_t data_seg, uint32_t data_ptr) {
+static error_t ata_rw_operation(driver_data_t *data, u8 direction, u8 drive_no, u32 lba, u8 numsects, u16 data_seg, u32 data_ptr) {
     log_trace("ata_rw_operation(dir=%s, drive_no=%d, lba=%d, num_sects=%d, data_seg=0x%x, data_ptr=0x%x)", 
         direction == ATA_WRITE ? "WRITE" : "READ", drive_no, lba, numsects, data_seg, data_ptr);
 
     struct ide_drive   *drive   = &data->drives[drive_no];
     struct ide_channel *channel = &data->channels[drive->channel_no];
 
-    uint8_t  lba_mode /* 0: CHS, 1:LBA28, 2: LBA48 */, dma /* 0: No DMA, 1: DMA */, cmd;
-    uint8_t  lba_io[6];
-    uint32_t bus        = channel->base_port; // Bus Base, like 0x1F0 which is also data port.
-    uint32_t slavebit   = drive->master_slave;
-    uint32_t words      = 256; // Almost every ATA drive has a sector-size of 512-byte.
-    uint16_t cyl;
-    uint8_t  head, sect, err;
+    u8  lba_mode /* 0: CHS, 1:LBA28, 2: LBA48 */, dma /* 0: No DMA, 1: DMA */, cmd;
+    u8  lba_io[6];
+    u32 bus        = channel->base_port; // Bus Base, like 0x1F0 which is also data port.
+    u32 slavebit   = drive->master_slave;
+    u32 words      = 256; // Almost every ATA drive has a sector-size of 512-byte.
+    u16 cyl;
+    u8  head, sect, err;
 
     // We don't need IRQs, so we should disable it to prevent problems from happening.
     // We said before that if bit 1 of the Control Register (which is called nIEN bit), is set, 
@@ -368,7 +368,7 @@ static error_t ata_rw_operation(driver_data_t *data, uint8_t direction, uint8_t 
             data_ptr += (words*2);
         }
 
-        uint8_t flush_cmd = lba_mode == 2 ? ATA_CMD_CACHE_FLUSH_EXT : ATA_CMD_CACHE_FLUSH;
+        u8 flush_cmd = lba_mode == 2 ? ATA_CMD_CACHE_FLUSH_EXT : ATA_CMD_CACHE_FLUSH;
         write_register(channel, ATA_REG_COMMAND, flush_cmd);
         poll(channel, false);
     }
@@ -376,7 +376,7 @@ static error_t ata_rw_operation(driver_data_t *data, uint8_t direction, uint8_t 
     return OK;
 }
 
-static error_t read_sectors(driver_data_t *data, uint8_t drive_no, uint32_t lba, uint8_t numsects, uint16_t es, uint32_t edi)
+static error_t read_sectors(driver_data_t *data, u8 drive_no, u32 lba, u8 numsects, u16 es, u32 edi)
 {
     log_trace("IDE: read_sectors(drive_no=%d, lba=%d, num_sects=%d)", drive_no, lba, numsects);
 
@@ -399,7 +399,7 @@ static error_t read_sectors(driver_data_t *data, uint8_t drive_no, uint32_t lba,
     return ata_rw_operation(data, ATA_READ, drive_no, lba, numsects, es, edi);
 }
 
-static error_t write_sectors(driver_data_t *data, uint8_t drive_no, uint32_t lba, uint8_t numsects, uint16_t es, uint32_t edi) {
+static error_t write_sectors(driver_data_t *data, u8 drive_no, u32 lba, u8 numsects, u16 es, u32 edi) {
 
     log_trace("IDE: write_sectors(drive_no=%d, lba=%d, num_sects=%d)", drive_no, lba, numsects);
 
@@ -418,9 +418,9 @@ static error_t write_sectors(driver_data_t *data, uint8_t drive_no, uint32_t lba
     return ata_rw_operation(data, ATA_WRITE, drive_no, lba, numsects, es, edi);
 }
 
-static error_t ide_get_specific_error(struct ide_channel *channel, uint8_t err) {
+static error_t ide_get_specific_error(struct ide_channel *channel, u8 err) {
 
-    uint8_t st = read_register(channel, ATA_REG_ERROR);
+    u8 st = read_register(channel, ATA_REG_ERROR);
     if (st & ATA_ER_AMNF)  return traceable(ERR_IDE_ADDR_MARK_NOT_FOUND);
     if (st & ATA_ER_TK0NF) return traceable(ERR_IDE_NO_MEDIA);
     if (st & ATA_ER_ABRT)  return traceable(ERR_IDE_CMD_ABORTED);
@@ -435,14 +435,14 @@ static error_t ide_get_specific_error(struct ide_channel *channel, uint8_t err) 
 
 // --- block dev ops ---
 
-static error_t block_device_read(block_device_t *dev, uint64_t lba, uint32_t count, void *buffer) {
+static error_t block_device_read(block_device_t *dev, u64 lba, u32 count, void *buffer) {
     ata_private_data_t *pd = (ata_private_data_t *)dev->priv_data;
-    return read_sectors(pd->driver_data, pd->drive_no, lba, count, 0, (uint32_t)buffer);
+    return read_sectors(pd->driver_data, pd->drive_no, lba, count, 0, (u32)buffer);
 }
 
-static error_t block_device_write(block_device_t *dev, uint64_t lba, uint32_t count, const void *buffer) {
+static error_t block_device_write(block_device_t *dev, u64 lba, u32 count, const void *buffer) {
     ata_private_data_t *pd = (ata_private_data_t *)dev->priv_data;
-    return write_sectors(pd->driver_data, pd->drive_no, lba, count, 0, (uint32_t)buffer);
+    return write_sectors(pd->driver_data, pd->drive_no, lba, count, 0, (u32)buffer);
 }
 
 static error_t block_device_flush(block_device_t *dev) {
@@ -451,7 +451,7 @@ static error_t block_device_flush(block_device_t *dev) {
     struct ide_channel *channel = &pd->driver_data->channels[drive->channel_no];
     log_trace("IDE: block_device_flush(drive_no=%d)", pd->drive_no);
     
-    uint8_t flush_cmd = (drive->command_sets & (1 << 26)) ? ATA_CMD_CACHE_FLUSH_EXT : ATA_CMD_CACHE_FLUSH;
+    u8 flush_cmd = (drive->command_sets & (1 << 26)) ? ATA_CMD_CACHE_FLUSH_EXT : ATA_CMD_CACHE_FLUSH;
     write_register(channel, ATA_REG_COMMAND, flush_cmd);
     poll(channel, false);
     return OK;    
@@ -485,9 +485,9 @@ static bool probe_drive(struct ide_drive *drive, struct ide_channel *channel, ch
     if (!read_register(channel, ATA_REG_STATUS))
         return false; // If Status = 0, No Device.
 
-    uint8_t type = IDE_ATA;
-    uint8_t status;
-    uint8_t err = 0;
+    u8 type = IDE_ATA;
+    u8 status;
+    u8 err = 0;
     while(1) {
         status = read_register(channel, ATA_REG_STATUS);
         if (status & ATA_SR_ERR) { 
@@ -500,8 +500,8 @@ static bool probe_drive(struct ide_drive *drive, struct ide_channel *channel, ch
     }
     if (err) {
         // could be an ATAPI device
-        // uint8_t cl = read_register(channel, ATA_REG_LBA1);
-        // uint8_t ch = read_register(channel, ATA_REG_LBA2);
+        // u8 cl = read_register(channel, ATA_REG_LBA1);
+        // u8 ch = read_register(channel, ATA_REG_LBA2);
 
         // if ((cl == 0x14 && ch ==0xEB) || (cl == 0x69 && ch ==0x96))
         //     type = IDE_ATAPI;
@@ -515,24 +515,24 @@ static bool probe_drive(struct ide_drive *drive, struct ide_channel *channel, ch
     }
 
     // read identification space of the device
-    read_buffer_pio(channel, ATA_REG_DATA, (uint32_t *)buffer, 128);
+    read_buffer_pio(channel, ATA_REG_DATA, (u32 *)buffer, 128);
     // log_info("Identify results");
     // klog_hex16_info(buffer, 512, 0);
 
     drive->detected     = 1;
     drive->type         = type;
-    drive->signature    = ((uint16_t *)(buffer + ATA_IDENT_DEVICETYPE   ))[0];
-    drive->capabilities = ((uint16_t *)(buffer + ATA_IDENT_CAPABILITIES ))[0];
-    drive->command_sets = ((uint32_t *)(buffer + ATA_IDENT_COMMANDSETS  ))[0];
+    drive->signature    = ((u16 *)(buffer + ATA_IDENT_DEVICETYPE   ))[0];
+    drive->capabilities = ((u16 *)(buffer + ATA_IDENT_CAPABILITIES ))[0];
+    drive->command_sets = ((u32 *)(buffer + ATA_IDENT_COMMANDSETS  ))[0];
 
     // Get Size:
     if (IS_BIT(drive->command_sets, 26)) {
         // Device uses 48-Bit Addressing:
-        drive->size = ((uint32_t *)(buffer + ATA_IDENT_MAX_LBA_EXT))[0];
+        drive->size = ((u32 *)(buffer + ATA_IDENT_MAX_LBA_EXT))[0];
         // Note that Quafios is 32-Bit Operating System, So last 2 Words are ignored.
     } else {
         // Device uses CHS or 28-bit Addressing:
-        drive->size = ((uint32_t *)(buffer + ATA_IDENT_MAX_LBA))[0];
+        drive->size = ((u32 *)(buffer + ATA_IDENT_MAX_LBA))[0];
     }
 
     // String indicates model of device (like Western Digital HDD and SONY DVD-RW...):
@@ -550,17 +550,17 @@ static bool probe_drive(struct ide_drive *drive, struct ide_channel *channel, ch
 
 static void discover_and_register_mass_storage_pci_device(pci_device_t *pci_dev) {
 
-    uint8_t pif = pci_dev->config.prog_if;
+    u8 pif = pci_dev->config.prog_if;
     log_debug("IDE driver probing device %d:%d:%d, pif 0x%x (%8bb)", pci_dev->bus_no, pci_dev->device_no, pci_dev->func_no, pif, pif);
 
     driver_data_t *driver_data = kmalloc(sizeof(driver_data_t));
     memset(driver_data, 0, sizeof(driver_data));
 
-    uint32_t bar0 = pci_dev->config.headers.h00.bar0 & 0xFFFFFFFC;
-    uint32_t bar1 = pci_dev->config.headers.h00.bar1 & 0xFFFFFFFC;
-    uint32_t bar2 = pci_dev->config.headers.h00.bar2 & 0xFFFFFFFC;
-    uint32_t bar3 = pci_dev->config.headers.h00.bar3 & 0xFFFFFFFC;
-    uint32_t bar4 = pci_dev->config.headers.h00.bar4 & 0xFFFFFFFC;
+    u32 bar0 = pci_dev->config.headers.h00.bar0 & 0xFFFFFFFC;
+    u32 bar1 = pci_dev->config.headers.h00.bar1 & 0xFFFFFFFC;
+    u32 bar2 = pci_dev->config.headers.h00.bar2 & 0xFFFFFFFC;
+    u32 bar3 = pci_dev->config.headers.h00.bar3 & 0xFFFFFFFC;
+    u32 bar4 = pci_dev->config.headers.h00.bar4 & 0xFFFFFFFC;
 
     // Detect I/O Ports which interface IDE Controller:
     driver_data->channels[PRIMARY_CHANNEL  ].base_port  = bar0 ? bar0 : 0x1F0;

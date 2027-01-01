@@ -13,8 +13,8 @@ static void log_debug_any_value(char *prefix, const void *value) {
     log_debug("%s int=%d, unsigned=%u, hex=0x%x, str=\"%c%c%c%c... (len=%d), bytes=%02x %02x %02x %02x...", 
         prefix,
         (int)value,
-        (uint32_t)value,
-        (uint32_t)value,
+        (u32)value,
+        (u32)value,
         prn(((char *)value)[0]),
         prn(((char *)value)[1]),
         prn(((char *)value)[2]),
@@ -329,7 +329,7 @@ typedef struct test_case {
     list_node_t *injected_funcs_list;
    
     // to detect memory leaks
-    uint32_t free_heap_before;
+    u32 free_heap_before;
 
     // retults from test execution
     bool failed;
@@ -429,7 +429,7 @@ static struct test_suite {
     int tests_failed;
 
     // to detect framework memory leaks
-    uint32_t free_heap_before;
+    u32 free_heap_before;
 
     // unkeyed list of test_case_t as payloads
     list_node_t *test_cases;

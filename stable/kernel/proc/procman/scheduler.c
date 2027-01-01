@@ -12,7 +12,7 @@
 MODULE("SCHED", LOG_LEVEL_DEBUG);
 
 // defined in isr.asm, swaps c_frame_t frames.
-extern void switch_inside_c_function(uint32_t *old_esp_ptr, uint32_t new_esp, uint32_t new_cr3, uint32_t new_esp0);
+extern void switch_inside_c_function(u32 *old_esp_ptr, u32 new_esp, u32 new_cr3, u32 new_esp0);
 
 
 static process_t *find_next_runnable_process() {
@@ -68,12 +68,12 @@ void schedule_another_process() {
 
 
 // useful for call from assembly, "push ESP", call this, "add ESP,4"
-void debug_stack_contents(uint32_t esp_value) {
+void debug_stack_contents(u32 esp_value) {
     log_debug("Stack dump follows, esp_value=0x%x", esp_value);
     log_debug_hex((void *)esp_value, 256, esp_value);
 }
 
 // useful for call from assembly, "push ESP", call this, "add ESP,4"
-void debug_one_dword(uint32_t value) {
+void debug_one_dword(u32 value) {
     log_debug("the value is 0x%x", value);
 }

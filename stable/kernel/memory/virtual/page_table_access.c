@@ -24,16 +24,16 @@ static inline bool is_current_page_directory(const page_table_access_private_dat
     return data->paging_ctrl->get_page_directory(data->paging_ctrl) == pd_addr;
 }
 
-static inline phys_addr_t get_pt_frame_from_pde(uint32_t pde) {
+static inline phys_addr_t get_pt_frame_from_pde(u32 pde) {
     return (phys_addr_t)(pde & PDE_ADDR_MASK);
 }
 
 
-static uint32_t pt_access_get_dir_entry(page_table_access_t *pt, page_dir_t pd_addr, uint32_t pd_index) {
+static u32 pt_access_get_dir_entry(page_table_access_t *pt, page_dir_t pd_addr, u32 pd_index) {
     ASSERT(pt != NULL && pt->private_data != NULL);
     ASSERT(pd_index < PT_ENTRIES);
     page_table_access_private_data_t *data = (page_table_access_private_data_t *)pt->private_data;
-    uint32_t result = 0u;
+    u32 result = 0u;
 
     if (is_current_page_directory(data, pd_addr)) {
         result = data->rmw->get_pd_entry(data->rmw, pd_index);
@@ -44,7 +44,7 @@ static uint32_t pt_access_get_dir_entry(page_table_access_t *pt, page_dir_t pd_a
     return result;
 }
 
-static void pt_access_set_dir_entry(page_table_access_t *pt, page_dir_t pd_addr, uint32_t pd_index, uint32_t value) {
+static void pt_access_set_dir_entry(page_table_access_t *pt, page_dir_t pd_addr, u32 pd_index, u32 value) {
     ASSERT(pt != NULL && pt->private_data != NULL);
     ASSERT(pd_index < PT_ENTRIES);
     page_table_access_private_data_t *data = (page_table_access_private_data_t *)pt->private_data;
@@ -56,17 +56,17 @@ static void pt_access_set_dir_entry(page_table_access_t *pt, page_dir_t pd_addr,
     }
 }
 
-static uint32_t pt_access_get_table_entry(page_table_access_t *pt, page_dir_t pd_addr, uint32_t pd_index, uint32_t pt_index) {
+static u32 pt_access_get_table_entry(page_table_access_t *pt, page_dir_t pd_addr, u32 pd_index, u32 pt_index) {
     ASSERT(pt != NULL && pt->private_data != NULL);
     ASSERT(pd_index < PT_ENTRIES);
     ASSERT(pt_index < PT_ENTRIES);
     page_table_access_private_data_t *data = (page_table_access_private_data_t *)pt->private_data;
-    uint32_t result = 0u;
+    u32 result = 0u;
 
     if (is_current_page_directory(data, pd_addr)) {
         result = data->rmw->get_pt_entry(data->rmw, pd_index, pt_index);
     } else {
-        uint32_t pde = data->phys_ops->get_entry(data->phys_ops, (phys_addr_t)pd_addr, pd_index);
+        u32 pde = data->phys_ops->get_entry(data->phys_ops, (phys_addr_t)pd_addr, pd_index);
         if ((pde & PDE_PRESENT) != 0u) {
             result = data->phys_ops->get_entry(data->phys_ops, get_pt_frame_from_pde(pde), pt_index);
         } else {
@@ -77,7 +77,7 @@ static uint32_t pt_access_get_table_entry(page_table_access_t *pt, page_dir_t pd
     return result;
 }
 
-static void pt_access_set_table_entry(page_table_access_t *pt, page_dir_t pd_addr, uint32_t pd_index, uint32_t pt_index, uint32_t value) {
+static void pt_access_set_table_entry(page_table_access_t *pt, page_dir_t pd_addr, u32 pd_index, u32 pt_index, u32 value) {
     ASSERT(pt != NULL && pt->private_data != NULL);
     ASSERT(pd_index < PT_ENTRIES);
     ASSERT(pt_index < PT_ENTRIES);
@@ -86,7 +86,7 @@ static void pt_access_set_table_entry(page_table_access_t *pt, page_dir_t pd_add
     if (is_current_page_directory(data, pd_addr)) {
         data->rmw->set_pt_entry(data->rmw, pd_index, pt_index, value);
     } else {
-        uint32_t pde = data->phys_ops->get_entry(data->phys_ops, (phys_addr_t)pd_addr, pd_index);
+        u32 pde = data->phys_ops->get_entry(data->phys_ops, (phys_addr_t)pd_addr, pd_index);
         ASSERT((pde & PDE_PRESENT) != 0u);
         data->phys_ops->set_entry(data->phys_ops, get_pt_frame_from_pde(pde), pt_index, value);
     }

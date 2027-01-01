@@ -1,7 +1,7 @@
 #include "sfs_internal.h"
 
 
-error_t sfs_allocate_new_block(sfs_mount_data *md, uint64_t preferred_block, uint64_t *block_no) {
+error_t sfs_allocate_new_block(sfs_mount_data *md, u64 preferred_block, u64 *block_no) {
     *block_no = 0;
 
     if (preferred_block > 0) {
@@ -13,7 +13,7 @@ error_t sfs_allocate_new_block(sfs_mount_data *md, uint64_t preferred_block, uin
     // fallback, if preferred was not available
     if (*block_no == 0) {
         // interestingly, our bitmap supports block_no only up to 32 bit...
-        uint32_t block_32 = 0;
+        u32 block_32 = 0;
         if (md->block_bitmap->ops->find_next_free(md->block_bitmap, &block_32))
             *block_no = block_32;
     }

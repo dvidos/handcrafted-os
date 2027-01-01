@@ -5,31 +5,31 @@
 #define INTERRUPT_ENABLE_FLAG 0x00000200 // Interrupt Enable
 
 
-uint32_t cpu_get_cs_register() {
-    uint32_t value;
+u32 cpu_get_cs_register() {
+    u32 value;
     __asm__ __volatile__("movl %%cs, %0\n\t" : "=g"(value) ::);
     return value;
 }
 
-uint32_t cpu_get_ds_register() {
-    uint32_t value;
+u32 cpu_get_ds_register() {
+    u32 value;
     __asm__ __volatile__("movl %%ds, %0\n\t" : "=g"(value) ::);
     return value;
 }
 
-uint32_t cpu_get_ss_register() {
-    uint32_t value;
+u32 cpu_get_ss_register() {
+    u32 value;
     __asm__ __volatile__("movl %%ss, %0\n\t" : "=g"(value) ::);
     return value;
 }
 
 
-void outb(uint16_t port, uint8_t data) {
+void outb(u16 port, u8 data) {
     __asm__("out %%al, %%dx" : : "a" (data), "d" (port));
 }
 
-uint8_t inb(uint16_t port) {
-    uint8_t result;
+u8 inb(u16 port) {
+    u8 result;
 
     // format: __asm__("assembly" : output operands : input operands)
     __asm__("in %%dx, %%al" : "=a" (result) : "d" (port));
@@ -37,12 +37,12 @@ uint8_t inb(uint16_t port) {
     return result;
 }
 
-void outw(uint16_t port, uint16_t data) {
+void outw(u16 port, u16 data) {
     __asm__("out %%ax, %%dx" : : "a" (data), "d" (port));
 }
 
-uint16_t inw(uint16_t port) {
-    uint16_t result;
+u16 inw(u16 port) {
+    u16 result;
 
     // format: __asm__("assembly" : output operands : input operands)
     __asm__("in %%dx, %%ax" : "=a" (result) : "d" (port));
@@ -50,12 +50,12 @@ uint16_t inw(uint16_t port) {
     return result;
 }
 
-void outl(uint16_t port, uint32_t data) {
+void outl(u16 port, u32 data) {
     __asm__("out %%eax, %%dx" : : "a" (data), "d" (port));
 }
 
-uint32_t inl(uint16_t port) {
-    uint32_t result;
+u32 inl(u16 port) {
+    u32 result;
 
     // format: __asm__("assembly" : output operands : input operands)
     __asm__("in %%dx, %%eax" : "=a" (result) : "d" (port));
@@ -81,7 +81,7 @@ inline bool interrupts_enabled(void) {
     // pushfd is for 32-bit register and 32 bit mode
     // pushf  pushes 16 bits onto the stack
 
-    uint32_t eflags;
+    u32 eflags;
     __asm__ volatile("pushf; pop %0" : "=r"(eflags));
 
     return eflags & INTERRUPT_ENABLE_FLAG;
@@ -89,7 +89,7 @@ inline bool interrupts_enabled(void) {
 
 
 static int cli_depth = 0;
-static uint8_t zero_depth_enabled = 0;
+static u8 zero_depth_enabled = 0;
 
 
 // Pushcli/popcli are like cli/sti except that they are matched:

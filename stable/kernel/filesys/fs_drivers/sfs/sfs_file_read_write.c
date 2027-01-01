@@ -4,7 +4,7 @@
 
 
 
-ssize_t sfs_read_file_data(sfs_mount_data *mt, stored_inode *sin, uint64_t file_pos, void *data, size_t length) {
+ssize_t sfs_read_file_data(sfs_mount_data *mt, stored_inode *sin, u64 file_pos, void *data, size_t length) {
     log_trace("sfs_read_file_data(nod=%p, pos=%llu, len=%lu)", sin, file_pos, length);
     if (file_pos >= sin->file_size)
         return 0; // EOF
@@ -14,11 +14,11 @@ ssize_t sfs_read_file_data(sfs_mount_data *mt, stored_inode *sin, uint64_t file_
         return 0;
 
     error_t err = OK;
-    uint32_t block_size = mt->superblock->block_size_in_bytes;
+    u32 block_size = mt->superblock->block_size_in_bytes;
 
     // where to start reading
-    uint32_t block_index = file_pos / block_size;
-    uint32_t offset_in_block = file_pos % block_size;
+    u32 block_index = file_pos / block_size;
+    u32 offset_in_block = file_pos % block_size;
     
     // work in chunks
     ssize_t total_bytes_read = 0;
@@ -45,17 +45,17 @@ ssize_t sfs_read_file_data(sfs_mount_data *mt, stored_inode *sin, uint64_t file_
     return total_bytes_read;
 }
 
-ssize_t sfs_write_file_data(sfs_mount_data *mt, stored_inode *sin, uint64_t file_pos, const void *data, size_t length) {
+ssize_t sfs_write_file_data(sfs_mount_data *mt, stored_inode *sin, u64 file_pos, const void *data, size_t length) {
     log_trace("sfs_write_file_data(nod=%p, pos=%llu, len=%lu)", sin, file_pos, length);
     if (mt->is_readonly)
         return traceable(ERR_NOT_PERMITTED);
 
     error_t err = OK;
-    uint32_t block_size = mt->superblock->block_size_in_bytes;
+    u32 block_size = mt->superblock->block_size_in_bytes;
 
     // expand file if needed
-    uint64_t end_pos = file_pos + length;
-    uint32_t blocks_needed = (uint32_t)((end_pos + block_size - 1) / block_size);
+    u64 end_pos = file_pos + length;
+    u32 blocks_needed = (u32)((end_pos + block_size - 1) / block_size);
     while (sin->allocated_blocks < blocks_needed) {
         log_debug("allocate loop: blocks_allocated=%d, blocks_needed=%d", sin->allocated_blocks, blocks_needed);
         err = sfs_node_expand_data_blocks(mt, sin);
@@ -65,8 +65,8 @@ ssize_t sfs_write_file_data(sfs_mount_data *mt, stored_inode *sin, uint64_t file
     log_debug_fmt(sfs_stored_inode_formatter, "after allocation", sin);
     
     // find where to start writing
-    uint32_t block_index = file_pos / block_size;
-    uint32_t offset_in_block = file_pos % block_size;
+    u32 block_index = file_pos / block_size;
+    u32 offset_in_block = file_pos % block_size;
     size_t length_remaining = length;
     
     // work in chunks

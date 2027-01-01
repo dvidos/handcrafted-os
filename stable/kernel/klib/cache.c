@@ -3,7 +3,7 @@
 #include "../klib/string.h"
 
 
-static inline uint32_t next_pow2(uint32_t x) {
+static inline u32 next_pow2(u32 x) {
     x--;
     x |= x >> 1;
     x |= x >> 2;
@@ -32,7 +32,7 @@ void cache_destroy(cache_t *cache) {
     memset(cache, 0, sizeof(cache_t));
 }
 
-static inline uint32_t cache_hash_index(cache_t *c, uint64_t key) {
+static inline u32 cache_hash_index(cache_t *c, u64 key) {
     return key & (c->hashtable_entries - 1);
 }
 
@@ -70,8 +70,8 @@ static inline void cache_promote(cache_t *cache, void *item) {
     cache->lru_newest = n;
 }
 
-void *cache_get(cache_t *cache, uint64_t key) {
-    uint32_t idx = cache_hash_index(cache, key);
+void *cache_get(cache_t *cache, u64 key) {
+    u32 idx = cache_hash_index(cache, key);
     embedded_cache_node_t *n = cache->hashtable_arr[idx];
 
     while (n) {
@@ -86,8 +86,8 @@ void *cache_get(cache_t *cache, uint64_t key) {
 }
 
 // returns deleted item, if found
-void *cache_delete(cache_t *cache, uint64_t key) {
-    uint32_t idx = cache_hash_index(cache, key);
+void *cache_delete(cache_t *cache, u64 key) {
+    u32 idx = cache_hash_index(cache, key);
     embedded_cache_node_t **prev_ptr_address = &cache->hashtable_arr[idx];
     embedded_cache_node_t *n = *prev_ptr_address;
 
@@ -117,10 +117,10 @@ void *cache_delete(cache_t *cache, uint64_t key) {
 }
 
 // returns evicted item, if any
-void *cache_put(cache_t *cache, uint64_t key, void *new_item) {
+void *cache_put(cache_t *cache, u64 key, void *new_item) {
     if (!cache || !new_item) return NULL;
 
-    uint32_t idx = cache_hash_index(cache, key);
+    u32 idx = cache_hash_index(cache, key);
     embedded_cache_node_t *n = cache->hashtable_arr[idx];
     void *evicted_item = NULL;
 

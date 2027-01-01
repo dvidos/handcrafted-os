@@ -25,34 +25,34 @@ static virt_addr_t rmw_get_pd_address(recursive_map_window_t *rmw) {
     return 0xFFFFF000; // 4GB - 4KB (very last page)
 }
 
-static virt_addr_t rmw_get_pt_address(recursive_map_window_t *rmw, uint32_t index) {
+static virt_addr_t rmw_get_pt_address(recursive_map_window_t *rmw, u32 index) {
     ASSERT(index < 1024);
     return rmw_base_address(rmw) + (virt_addr_t)(index * 4096);
 }
 
-static uint32_t rmw_get_pd_entry(recursive_map_window_t *rmw, uint32_t index) {
+static u32 rmw_get_pd_entry(recursive_map_window_t *rmw, u32 index) {
     ASSERT(index < 1024);
-    uint32_t *pd = (uint32_t *)rmw_get_pd_address(rmw);
+    u32 *pd = (u32 *)rmw_get_pd_address(rmw);
     return pd[index];
 }
 
-static void rmw_set_pd_entry(recursive_map_window_t *rmw, uint32_t index, uint32_t value) {
+static void rmw_set_pd_entry(recursive_map_window_t *rmw, u32 index, u32 value) {
     ASSERT(index < 1024);
-    uint32_t *pd = (uint32_t *)rmw_get_pd_address(rmw);
+    u32 *pd = (u32 *)rmw_get_pd_address(rmw);
     pd[index] = value;
 }
 
-static uint32_t rmw_get_pt_entry(recursive_map_window_t *rmw, uint32_t pd_index, uint32_t pt_index) {
+static u32 rmw_get_pt_entry(recursive_map_window_t *rmw, u32 pd_index, u32 pt_index) {
     ASSERT(pd_index < 1024);
     ASSERT(pt_index < 1024);
-    uint32_t *pt = (uint32_t *)rmw_get_pt_address(rmw, pd_index);
+    u32 *pt = (u32 *)rmw_get_pt_address(rmw, pd_index);
     return pt[pt_index];
 }
 
-static void rmw_set_pt_entry(recursive_map_window_t *rmw, uint32_t pd_index, uint32_t pt_index, uint32_t value) {
+static void rmw_set_pt_entry(recursive_map_window_t *rmw, u32 pd_index, u32 pt_index, u32 value) {
     ASSERT(pd_index < 1024);
     ASSERT(pt_index < 1024);
-    uint32_t *pt = (uint32_t *)rmw_get_pt_address(rmw, pd_index);
+    u32 *pt = (u32 *)rmw_get_pt_address(rmw, pd_index);
     pt[pt_index] = value;
 }
 

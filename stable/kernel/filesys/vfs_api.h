@@ -9,9 +9,9 @@ struct vfs_context {
     mount_table_t *mtab;
     inode_t root_inode;
     inode_t cwd_inode;
-    uint16_t creation_mask;  // e.g. 0022
-    uint8_t uid;
-    uint8_t gid;
+    u16 creation_mask;  // e.g. 0022
+    u8 uid;
+    u8 gid;
 };
 
 
@@ -46,12 +46,12 @@ error_t vfs_closedir(open_file_t *dir);
 error_t vfs_stat(vfs_context_t *ctx, const char *path, vfs_stat_t *out);
 error_t vfs_fstat(open_file_t *file, vfs_stat_t *out);
 error_t vfs_access(vfs_context_t *ctx, const char *path, int mode);
-error_t vfs_chmod(vfs_context_t *ctx, const char *path, uint32_t mode);
-error_t vfs_fchmod(vfs_context_t *ctx, open_file_t *file, uint32_t mode);
+error_t vfs_chmod(vfs_context_t *ctx, const char *path, u32 mode);
+error_t vfs_fchmod(vfs_context_t *ctx, open_file_t *file, u32 mode);
 error_t vfs_chown(vfs_context_t *ctx, const char *path, uid_t uid, gid_t gid);
 error_t vfs_fchown(vfs_context_t *ctx, open_file_t *file, uid_t uid, gid_t gid);
 error_t vfs_truncate(vfs_context_t *ctx, const char *path, size_t size);
-error_t vfs_ioctl(open_file_t *file, uint32_t cmd, long arg);
+error_t vfs_ioctl(open_file_t *file, u32 cmd, long arg);
 
 error_t vfs_permission(vfs_context_t *ctx, inode_t *n, int mode);
 

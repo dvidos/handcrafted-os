@@ -16,8 +16,8 @@ MODULE("MULTITASK", LOG_LEVEL_INFO);
 #define min(a, b)   ((a) < (b) ? (a) : (b))
 
 static volatile bool process_switching_enabled = false;
-uint64_t next_switching_time = 0;
-uint64_t next_wake_up_time = 0;
+u64 next_switching_time = 0;
+u64 next_wake_up_time = 0;
 
 
 
@@ -81,7 +81,7 @@ static void wake_sleeping_tasks() {
     temp_list.tail = blocked_list.tail;
     blocked_list.head = NULL;
     blocked_list.tail = NULL;
-    uint64_t now = timer_get_uptime_msecs();
+    u64 now = timer_get_uptime_msecs();
 
     // update the next wake_up_time
     next_wake_up_time = 0;
@@ -104,7 +104,7 @@ static void wake_sleeping_tasks() {
 }
 
 
-void advice_on_next_wake_up_time(uint64_t proc_wake_up_time) {
+void advice_on_next_wake_up_time(u64 proc_wake_up_time) {
     if (next_wake_up_time == 0) {
         next_wake_up_time = proc_wake_up_time;
         return;
@@ -126,7 +126,7 @@ void multitasking_timer_ticked() {
     if (!process_switching_enabled)
         return;
     
-    uint64_t uptime_msecs = timer_get_uptime_msecs();
+    u64 uptime_msecs = timer_get_uptime_msecs();
     if (next_wake_up_time > 0 && uptime_msecs >= next_wake_up_time) {
         wake_sleeping_tasks();
     }

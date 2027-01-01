@@ -127,7 +127,7 @@ static void _append_one_appender(const char *timing, const char *module_name, co
 
 static void _append_all_appenders(const char *module_name, const char *file, unsigned line, const char *proc_name, pid_t pid, log_level_t level, const char *prompt, const char *message) {
     char timing[64];
-    uint32_t msecs = (uint32_t)timer_get_uptime_msecs();
+    u32 msecs = (u32)timer_get_uptime_msecs();
     sprintfn(timing, sizeof(timing), "%u.%03u", msecs / 1000, msecs % 1000);
 
     for (int i = 0; i < appender_count; i++) {
@@ -202,7 +202,7 @@ void logger_append_using_formatter(const char *module_name, const char *file, un
         return;
 
     char timing[64];
-    uint32_t msecs = (uint32_t)timer_get_uptime_msecs();
+    u32 msecs = (u32)timer_get_uptime_msecs();
     sprintfn(timing, sizeof(timing), "%u.%03u", msecs / 1000, msecs % 1000);
 
     struct _log_stream_printf_context stream_context = {
@@ -232,7 +232,7 @@ static inline char is_printable(char c) {
     return (c >= ' ' && 'c' <= '~' ? c : '.');
 }
 
-void logger_append_hex(const char *module_name, const char *file, unsigned line, const char *proc_name, pid_t pid, log_level_t level, const void *buffer, size_t length, uint32_t start_address) {
+void logger_append_hex(const char *module_name, const char *file, unsigned line, const char *proc_name, pid_t pid, log_level_t level, const void *buffer, size_t length, u32 start_address) {
     char last_row[16];
     bool have_last_row = false;
     bool star_given = false;
@@ -255,10 +255,10 @@ void logger_append_hex(const char *module_name, const char *file, unsigned line,
             continue;
         }
 
-        uint32_t w0 = *(uint32_t *)(cptr +  0);
-        uint32_t w1 = *(uint32_t *)(cptr +  4);
-        uint32_t w2 = *(uint32_t *)(cptr +  8);
-        uint32_t w3 = *(uint32_t *)(cptr + 12);
+        u32 w0 = *(u32 *)(cptr +  0);
+        u32 w1 = *(u32 *)(cptr +  4);
+        u32 w2 = *(u32 *)(cptr +  8);
+        u32 w3 = *(u32 *)(cptr + 12);
 
         logger_append(module_name, file, line, proc_name, pid, level,
             "%08x: %02x %02x %02x %02x %02x %02x %02x %02x  %02x %02x %02x %02x %02x %02x %02x %02x   %c%c%c%c%c%c%c%c %c%c%c%c%c%c%c%c   %4d %4d %4d %4d",

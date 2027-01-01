@@ -9,10 +9,10 @@
 #define RING_BUFFER_SIZE  128
 
 typedef struct {
-    uint16_t base_port;
-    uint8_t buffer[RING_BUFFER_SIZE];
-    volatile uint32_t head;
-    volatile uint32_t tail;
+    u16 base_port;
+    u8 buffer[RING_BUFFER_SIZE];
+    volatile u32 head;
+    volatile u32 tail;
 } serial_t;
 
 serial_t ports[] = {
@@ -74,11 +74,11 @@ void serial_write(int port_idx, const char *str) {
         serial_putchar(port_idx, *str++);
 }
 
-void serial_enqueue_char(int port_idx, uint8_t c) {
+void serial_enqueue_char(int port_idx, u8 c) {
     ASSERT(port_idx >= 0 && port_idx < 2);
     serial_t *p = &ports[port_idx];
 
-    uint32_t next = (p->head + 1) % RING_BUFFER_SIZE;
+    u32 next = (p->head + 1) % RING_BUFFER_SIZE;
     if (next != p->tail) { // Don't overwrite if full
         p->buffer[p->head] = c;
         p->head = next;
@@ -92,7 +92,7 @@ int serial_dequeue_char(int port_idx) {
     if (p->head == p->tail)
         return -1; // Buffer empty
     
-    uint8_t c = p->buffer[p->tail];
+    u8 c = p->buffer[p->tail];
     p->tail = (p->tail + 1) % RING_BUFFER_SIZE;
     return (int)c;
 }
@@ -104,7 +104,7 @@ void serial_interrupt_handler(int port_idx) {
     
     // Check if Data Ready bit (0x01) is set in LSR
     while (inb(p->base_port + 5) & 0x01) {
-        uint8_t c = inb(p->base_port);
+        u8 c = inb(p->base_port);
         serial_enqueue_char(port_idx, c);
     }
     

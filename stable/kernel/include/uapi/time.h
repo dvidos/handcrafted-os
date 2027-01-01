@@ -6,13 +6,13 @@
 
 // struture visible both to libc and kernel for syscall
 typedef struct clocktime {
-    uint16_t years;
-    uint8_t months;  // 1=Jan
-    uint8_t dow;     // 1=Sunday
-    uint8_t days;
-    uint8_t hours;   // 24h mode
-    uint8_t minutes;
-    uint8_t seconds;
+    u16 years;
+    u8 months;  // 1=Jan
+    u8 dow;     // 1=Sunday
+    u8 days;
+    u8 hours;   // 24h mode
+    u8 minutes;
+    u8 seconds;
 } clocktime_t;
 
 

@@ -132,13 +132,13 @@ error_t dyntable_cleanup(dyntable_t *dt) {
 #ifdef INCLUDE_UNIT_TESTS
 
 typedef struct {
-    uint32_t id;
-    uint8_t  payload[12];
+    u32 id;
+    u8  payload[12];
 } test_rec_t;
 
 static bool find_by_id(void *item, void *target) {
     test_rec_t *rec = (test_rec_t *)item;
-    uint32_t wanted = *(uint32_t *)target;
+    u32 wanted = *(u32 *)target;
     return rec->id == wanted;
 }
 
@@ -161,7 +161,7 @@ static void test_dyntable_initializes_correctly(void) {
 
 static void test_dyntable_initialize_rejects_non_null_slab(void) {
     dyntable_t tbl;
-    uint8_t dummy = 1;
+    u8 dummy = 1;
     tbl.slab = &dummy;
 
     error_t err = dyntable_initialize(&tbl, 16);
@@ -174,9 +174,9 @@ static void test_dyntable_append_read_write_and_growth(void) {
     ASSERT(dyntable_initialize(&tbl, sizeof(test_rec_t)) == OK);
 
     /* Trigger expand_capacity() past initial capacity of 8 */
-    for (uint32_t i = 0; i < 20; i++) {
+    for (u32 i = 0; i < 20; i++) {
         test_rec_t rec = { .id = i * 10 };
-        rec.payload[0] = (uint8_t)(i & 0xFF);
+        rec.payload[0] = (u8)(i & 0xFF);
         ASSERT(dyntable_append(&tbl, &rec) == OK);
     }
 
@@ -210,9 +210,9 @@ static void test_dyntable_append_read_write_and_growth(void) {
 static void test_dyntable_remove_middle_and_last(void) {
     dyntable_t tbl;
     memset(&tbl, 0, sizeof(tbl));
-    ASSERT(dyntable_initialize(&tbl, sizeof(uint32_t)) == OK);
+    ASSERT(dyntable_initialize(&tbl, sizeof(u32)) == OK);
 
-    for (uint32_t i = 0; i < 4; i++) {
+    for (u32 i = 0; i < 4; i++) {
         ASSERT(dyntable_append(&tbl, &i) == OK);
     }
 
@@ -220,7 +220,7 @@ static void test_dyntable_remove_middle_and_last(void) {
     ASSERT(dyntable_remove(&tbl, 1) == OK);
     ASSERT(dyntable_count(&tbl) == 3);
 
-    uint32_t v = 0;
+    u32 v = 0;
     ASSERT(dyntable_read(&tbl, 0, &v) == OK && v == 0);
     ASSERT(dyntable_read(&tbl, 1, &v) == OK && v == 2);
     ASSERT(dyntable_read(&tbl, 2, &v) == OK && v == 3);
@@ -240,20 +240,20 @@ static void test_dyntable_find_and_foreach(void) {
     memset(&tbl, 0, sizeof(tbl));
     ASSERT(dyntable_initialize(&tbl, sizeof(test_rec_t)) == OK);
 
-    for (uint32_t i = 1; i <= 5; i++) {
+    for (u32 i = 1; i <= 5; i++) {
         test_rec_t rec = { .id = i * 100 };
         ASSERT(dyntable_append(&tbl, &rec) == OK);
     }
 
-    uint32_t target = 300;
+    u32 target = 300;
     test_rec_t *found = (test_rec_t *)dyntable_find(&tbl, find_by_id, &target);
     ASSERT(found != NULL);
     ASSERT(found->id == 300);
 
-    uint32_t missing = 999;
+    u32 missing = 999;
     ASSERT(dyntable_find(&tbl, find_by_id, &missing) == NULL);
 
-    uint32_t sum = 0;
+    u32 sum = 0;
     dyntable_foreach(&tbl, test_rec_t, entry) {
         sum += entry->id;
     }

@@ -17,11 +17,11 @@ typedef struct open_file open_file_t;
 struct open_file {           
     superblock_t *sb;
     inode_t  inode;         // immutable identity
-    uint32_t flags;         // RDONLY, WRONLY, APPEND, etc
-    uint32_t fmode;         // VFS-private file mode flags
-    uint64_t offset;        // VFS-maintained file position
-    uint64_t size;          // VFS-maintained size copy
-    uint32_t refcount;      // track file descriptors using this
+    u32 flags;         // RDONLY, WRONLY, APPEND, etc
+    u32 fmode;         // VFS-private file mode flags
+    u64 offset;        // VFS-maintained file position
+    u64 size;          // VFS-maintained size copy
+    u32 refcount;      // track file descriptors using this
     void *driver_priv_data; // driver-specific open context
     lock_t lock;            // protects offset & state
 };

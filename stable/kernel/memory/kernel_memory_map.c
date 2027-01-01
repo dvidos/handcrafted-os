@@ -10,11 +10,11 @@ void kernel_memory_map_formatter(log_write_stream_t *stream, va_list args) {
     stream->printf(stream, "Kernel memory map");
 
     stream->printf(stream, "- machine maximum memory address 0x%08x.%08x (%u KB, %u MB, %u GB)",
-        (uint32_t)(map->machine_max_memory_address >> 32),
-        (uint32_t)(map->machine_max_memory_address & 0xFFFFFFFF),
-        (uint32_t)(map->machine_max_memory_address / 1024),
-        (uint32_t)(map->machine_max_memory_address / (1024 * 1024)),
-        (uint32_t)(map->machine_max_memory_address / (1024 * 1024 * 1024))
+        (u32)(map->machine_max_memory_address >> 32),
+        (u32)(map->machine_max_memory_address & 0xFFFFFFFF),
+        (u32)(map->machine_max_memory_address / 1024),
+        (u32)(map->machine_max_memory_address / (1024 * 1024)),
+        (u32)(map->machine_max_memory_address / (1024 * 1024 * 1024))
     );
 
     // we decide this arbitrarily (up to 128 MB, where user programs want to load)

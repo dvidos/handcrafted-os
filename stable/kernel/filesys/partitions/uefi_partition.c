@@ -16,32 +16,32 @@ static error_t discover_and_register_with_buffer(block_device_t *dev, char *bloc
     if (memcmp(block_buffer, "EFI PART", 8) != 0)  // Not a GPT disk
         return OK;
 
-    uint32_t num_entries = *(uint32_t *)&block_buffer[0x50];
-    uint64_t entries_lba_64 = *(uint64_t *)&block_buffer[0x48];
+    u32 num_entries = *(u32 *)&block_buffer[0x50];
+    u64 entries_lba_64 = *(u64 *)&block_buffer[0x48];
     if (HIGH_DWORD(entries_lba_64))
         panic("Partition entries LBA requires more than 32 bits!");
-    uint32_t entries_base_lba = LOW_DWORD(entries_lba_64);
+    u32 entries_base_lba = LOW_DWORD(entries_lba_64);
     if (entries_base_lba == 0)
         entries_base_lba = 2;
 
-    uint32_t entry_size = *(uint32_t *)&block_buffer[0x54];
-    uint32_t block_size = dev->block_size;
+    u32 entry_size = *(u32 *)&block_buffer[0x54];
+    u32 block_size = dev->block_size;
     int part_counter = 0;
 
     // To iterate through all partition entries, we need to read blocks containing them.
     // The total size of partition entries is number_of_partitions * partition_entry_size.
     // We need to read enough sectors to cover this.
-    for (uint32_t i = 0; i < num_entries; i++) {
-        uint32_t block_no = entries_base_lba + (i * entry_size) / block_size;
-        uint32_t offset_in_block = (i * entry_size) % block_size;
+    for (u32 i = 0; i < num_entries; i++) {
+        u32 block_no = entries_base_lba + (i * entry_size) / block_size;
+        u32 offset_in_block = (i * entry_size) % block_size;
 
         err = dev->ops->read_sectors(dev, block_no, 1, block_buffer);
         if (err) return err;
         if (mem_is_zeros(block_buffer + offset_in_block, 16))
             continue;
 
-        uint64_t first_lba = *(uint64_t *)(block_buffer + offset_in_block + 0x20);
-        uint64_t last_lba  = *(uint64_t *)(block_buffer + offset_in_block + 0x28);
+        u64 first_lba = *(u64 *)(block_buffer + offset_in_block + 0x20);
+        u64 last_lba  = *(u64 *)(block_buffer + offset_in_block + 0x28);
         size_t   num_blocks = last_lba - first_lba + 1;
         char id[64];
         char name[128];

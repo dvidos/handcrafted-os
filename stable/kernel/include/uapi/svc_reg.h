@@ -10,7 +10,7 @@ typedef enum {
 
 typedef struct svc_info {
     service_id_t sid;
-    uint32_t     pid;
-    uint32_t     generation;
-    uint32_t     flags;
+    u32     pid;
+    u32     generation;
+    u32     flags;
 } svc_info_t;

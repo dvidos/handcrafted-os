@@ -9,10 +9,10 @@
 typedef struct page_table_access_t page_table_access_t;
 
 struct page_table_access_t {
-    uint32_t (*get_dir_entry)(page_table_access_t *pt, page_dir_t pd_addr, uint32_t pd_index);
-    void     (*set_dir_entry)(page_table_access_t *pt, page_dir_t pd_addr, uint32_t pd_index, uint32_t value);
-    uint32_t (*get_table_entry)(page_table_access_t *pt, page_dir_t pd_addr, uint32_t pd_index, uint32_t pt_index);
-    void     (*set_table_entry)(page_table_access_t *pt, page_dir_t pd_addr, uint32_t pd_index, uint32_t pt_index, uint32_t value);
+    u32 (*get_dir_entry)(page_table_access_t *pt, page_dir_t pd_addr, u32 pd_index);
+    void     (*set_dir_entry)(page_table_access_t *pt, page_dir_t pd_addr, u32 pd_index, u32 value);
+    u32 (*get_table_entry)(page_table_access_t *pt, page_dir_t pd_addr, u32 pd_index, u32 pt_index);
+    void     (*set_table_entry)(page_table_access_t *pt, page_dir_t pd_addr, u32 pd_index, u32 pt_index, u32 value);
     void     (*invalidate_if_active)(page_table_access_t *pt, page_dir_t pd_addr, virt_addr_t vaddr);
 
     void *private_data;

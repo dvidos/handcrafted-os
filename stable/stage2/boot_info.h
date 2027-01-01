@@ -4,11 +4,11 @@
 
 
 typedef struct boot_info_fb {
-    uint64_t fb_addr;  // physical address
-    uint32_t width;
-    uint32_t height;
-    uint32_t pitch;    // bytes per row
-    uint32_t bpp;      // bits per pixel
+    u64 fb_addr;  // physical address
+    u32 width;
+    u32 height;
+    u32 pitch;    // bytes per row
+    u32 bpp;      // bits per pixel
 } boot_info_fb_t;
 
 
@@ -19,15 +19,15 @@ typedef struct boot_info_fb {
 #define MEMORY_TYPE_BADRAM                 5
 
 typedef struct __attribute__((packed)) e820_memory_entry {
-    uint64_t base;
-    uint64_t length;
-    uint32_t type;     // see MEMORY_TYPE defines
-    uint32_t acpi_ext; // optional, if ECX >= 24
+    u64 base;
+    u64 length;
+    u32 type;     // see MEMORY_TYPE defines
+    u32 acpi_ext; // optional, if ECX >= 24
 } e820_memory_entry;
 
 typedef struct memory_info {
     e820_memory_entry entries[32];
-    uint32_t count;
+    u32 count;
 } memory_info_t;
 
 typedef struct boot_info {

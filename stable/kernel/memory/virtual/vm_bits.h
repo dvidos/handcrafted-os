@@ -29,12 +29,12 @@
 #define VM_USER_SETTABLE_FLAGS      (VM_BIT_RW | VM_BIT_USER | VM_BIT_PWT | VM_BIT_CACHE_DISABLE | VM_BIT_GLOBAL | VM_BIT_ALLOCATOR_MANAGED)
 
 
-static inline bool vm_is_page_aligned(uint32_t addr) {
+static inline bool vm_is_page_aligned(u32 addr) {
     return (addr & VM_4K_MASK) == 0u;
 }
 
-static inline uint32_t vm_create_page_dir_entry(uintptr_t address, bool user_access, bool write_enabled, bool page_present) {
-    uint32_t entry = ((uint32_t)address) & VM_ADDR_MASK;
+static inline u32 vm_create_page_dir_entry(uintptr_t address, bool user_access, bool write_enabled, bool page_present) {
+    u32 entry = ((u32)address) & VM_ADDR_MASK;
 
     if (page_present)  entry |= VM_BIT_PRESENT;
     if (write_enabled) entry |= VM_BIT_RW;
@@ -43,50 +43,50 @@ static inline uint32_t vm_create_page_dir_entry(uintptr_t address, bool user_acc
     return entry;
 }
 
-static inline uint32_t vm_create_page_table_entry(uintptr_t address, uint32_t vm_bits) {
+static inline u32 vm_create_page_table_entry(uintptr_t address, u32 vm_bits) {
     return
-        (((uint32_t)address) & VM_ADDR_MASK) |
-        (((uint32_t)vm_bits) & ~VM_ADDR_MASK);
+        (((u32)address) & VM_ADDR_MASK) |
+        (((u32)vm_bits) & ~VM_ADDR_MASK);
 }
 
-static inline bool vm_is_entry_present(uint32_t entry_value) {
+static inline bool vm_is_entry_present(u32 entry_value) {
     return (entry_value & VM_BIT_PRESENT) != 0u;
 }
 
-static inline bool vm_is_entry_writable(uint32_t entry_value) {
+static inline bool vm_is_entry_writable(u32 entry_value) {
     return (entry_value & VM_BIT_RW) != 0u;
 }
 
-static inline bool vm_is_entry_user_accessible(uint32_t entry_value) {
+static inline bool vm_is_entry_user_accessible(u32 entry_value) {
     return (entry_value & VM_BIT_USER) != 0u;
 }
 
-static inline bool vm_is_entry_sw_managed_frame(uint32_t entry_value) {
+static inline bool vm_is_entry_sw_managed_frame(u32 entry_value) {
     return (entry_value & VM_BIT_ALLOCATOR_MANAGED) != 0u;
 }
 
-static inline phys_addr_t vm_get_entry_address(uint32_t entry_value) {
+static inline phys_addr_t vm_get_entry_address(u32 entry_value) {
     return (phys_addr_t)(entry_value & VM_ADDR_MASK);
 }
 
-static inline uint32_t vm_get_entry(virt_addr_t page_address, uint32_t index) {
-    const uint32_t *table = (const uint32_t *)page_address;
+static inline u32 vm_get_entry(virt_addr_t page_address, u32 index) {
+    const u32 *table = (const u32 *)page_address;
     return table[index];
 }
 
-static inline void vm_set_entry(virt_addr_t page_address, uint32_t index, uint32_t value) {
-    ((uint32_t *)page_address)[index] = value;
+static inline void vm_set_entry(virt_addr_t page_address, u32 index, u32 value) {
+    ((u32 *)page_address)[index] = value;
 }
 
-static inline uint32_t vm_page_dir_index(virt_addr_t address) {
-    return (((uint32_t)address) >> 22) & VM_1024_INDEX_MASK;
+static inline u32 vm_page_dir_index(virt_addr_t address) {
+    return (((u32)address) >> 22) & VM_1024_INDEX_MASK;
 }
 
-static inline uint32_t vm_page_table_index(virt_addr_t address) {
-    return (((uint32_t)address) >> 12) & VM_1024_INDEX_MASK;
+static inline u32 vm_page_table_index(virt_addr_t address) {
+    return (((u32)address) >> 12) & VM_1024_INDEX_MASK;
 }
 
-static inline virt_addr_t vm_make_virtual_address(uint32_t pd_index, uint32_t pt_index) {
+static inline virt_addr_t vm_make_virtual_address(u32 pd_index, u32 pt_index) {
     return (virt_addr_t)(
         ((pd_index & VM_1024_INDEX_MASK) << 22) |
         ((pt_index & VM_1024_INDEX_MASK) << 12)

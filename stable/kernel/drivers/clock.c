@@ -21,12 +21,12 @@
 #define BCD_TO_DECIMAL(value)   (((((value) & 0xF0) >> 4) * 10) + ((value) & 0x0F))
 #define DECIMAL_TO_BCD(value)   ((((value) / 10) << 4) + ((value) % 10))
 
-static uint8_t get_clock_register(uint16_t reg);
-static void set_clock_register(uint16_t reg, uint8_t value);
+static u8 get_clock_register(u16 reg);
+static void set_clock_register(u16 reg, u8 value);
 
 
 
-static inline uint8_t get_clock_register(uint16_t reg) {
+static inline u8 get_clock_register(u16 reg) {
     // the 7th bit of port 0x70 is the NMI mask value, we should avoid changing it
     // but the port is write only, it always returns 0xFF...
     // also, a write or read on port 0x71 is always expected after a write on port 0x70
@@ -34,7 +34,7 @@ static inline uint8_t get_clock_register(uint16_t reg) {
     return inb(CMOS_DATA_PORT);
 }
 
-static inline void set_clock_register(uint16_t reg, uint8_t value) {
+static inline void set_clock_register(u16 reg, u8 value) {
     // the 7th bit of port 0x70 is the NMI mask value, we should avoid changing it
     // but the port is write only, it always returns 0xFF...
     // also, a write or read on port 0x71 is always expected after a write on port 0x70
@@ -47,12 +47,12 @@ static inline bool update_in_progress_flag() {
 }
 
 // this will overflow every 136 years
-static volatile uint32_t seconds_since_boot = 0;
-static volatile uint8_t half_second = 0;
+static volatile u32 seconds_since_boot = 0;
+static volatile u8 half_second = 0;
 static volatile lock_t clock_writing_lock;
 
 
-void init_real_time_clock(uint8_t interrupt_divisor) {
+void init_real_time_clock(u8 interrupt_divisor) {
     mutex_acquire(&clock_writing_lock);
 
     // the highest bit in address port is the NMI mask
@@ -66,18 +66,18 @@ void init_real_time_clock(uint8_t interrupt_divisor) {
     // Interrupt divider is four bits how to divide the 32768 Hz crystal of the RTC
     // rate in Hz: 0001=256, 0010=128, 0011=8192, 0100=4096, 0101=2048, 0110=1024, 0111=512, 1000=256, 1001=128, 1010=64, 1011=32, 1100=16, 1101=8, 1110=4, 1111=2
     // (0x8x for turning off NMI)
-    uint8_t reg_a = get_clock_register(0x8A);
+    u8 reg_a = get_clock_register(0x8A);
     set_clock_register(0x8A, (reg_a & 0xF0) | (interrupt_divisor & 0x0F));
     
     // turn on the periodic interrupt (bit 6)
-    uint8_t reg_b = get_clock_register(0x8B);
+    u8 reg_b = get_clock_register(0x8B);
     set_clock_register(0x8B, reg_b | 0x40);
     
     mutex_release(&clock_writing_lock);
 }
 
 void real_time_clock_interrupt_interrupt_handler(interrupt_frame_t *regs) {
-    uint8_t type_of_interrupt = get_clock_register(0x0C);
+    u8 type_of_interrupt = get_clock_register(0x0C);
     // Status Register C – Type of Interupt
     // Bit 7 – Any
     // Bit 6 – Periodic
@@ -97,30 +97,30 @@ void real_time_clock_interrupt_interrupt_handler(interrupt_frame_t *regs) {
     (void)regs;
 }
 
-uint32_t get_uptime_in_seconds() {
+u32 get_uptime_in_seconds() {
     return seconds_since_boot;
 }
 
 void get_real_time_clock(real_time_clock_info_t *p) {
     // must make sure no update is in progress, otherwise we may get bogus values
     // we shall read two consecutive times, to make sure we get it right
-    uint8_t seconds;
-    uint8_t minutes;
-    uint8_t hours;
-    uint8_t days;
-    uint8_t dow;
-    uint8_t months;
-    uint8_t years;
-    uint8_t centuries;
+    u8 seconds;
+    u8 minutes;
+    u8 hours;
+    u8 days;
+    u8 dow;
+    u8 months;
+    u8 years;
+    u8 centuries;
 
-    uint8_t last_seconds;
-    uint8_t last_minutes;
-    uint8_t last_hours;
-    uint8_t last_days;
-    uint8_t last_dow;
-    uint8_t last_months;
-    uint8_t last_years;
-    uint8_t last_centuries;
+    u8 last_seconds;
+    u8 last_minutes;
+    u8 last_hours;
+    u8 last_days;
+    u8 last_dow;
+    u8 last_months;
+    u8 last_years;
+    u8 last_centuries;
 
     // wait for no update in progress
     while (update_in_progress_flag())
@@ -170,12 +170,12 @@ void get_real_time_clock(real_time_clock_info_t *p) {
             break;
     }
 
-    // uint8_t register_a = get_clock_register(0x0A);
+    // u8 register_a = get_clock_register(0x0A);
     // Status Register A
     // Bit 7 – Update in Progress (Read)
     // Bits 0 to 3 – Periodic Interupt Rate Hz (0001=256, 0010=128, 0011=8192, 0100=4096, 0101=2048, 0110=1024, 0111=512, 1000=256, 1001=128, 1010=64, 1011=32, 1100=16, 1101=8, 1110=4, 1111=2)
 
-    uint8_t register_b = get_clock_register(0x0B);
+    u8 register_b = get_clock_register(0x0B);
     // Status Register B
     // Bit 7 – Abort Update(allow access to clock data)
     // Bit 6 – Enable Periodic Interupt
@@ -185,14 +185,14 @@ void get_real_time_clock(real_time_clock_info_t *p) {
     // Bit 1 – Hour Data Type (0=12 hour, 1=24 hour, BIOS default=1)
     // Bit 0 – Daylight Savings Enable
 
-    // uint8_t register_c = get_clock_register(0x0c);
+    // u8 register_c = get_clock_register(0x0c);
     // Status Register C – Type of Interupt
     // Bit 7 – Any
     // Bit 6 – Periodic
     // Bit 5 – Alarm
     // Bit 4 – Update Ended    
 
-    // uint8_t register_d = get_clock_register(0x0d);
+    // u8 register_d = get_clock_register(0x0d);
     // POST Diagnostics Status
     // Bit 7 – Clock Lost Power
     // Bit 6 – CMOS Bad Checksum
@@ -221,7 +221,7 @@ void get_real_time_clock(real_time_clock_info_t *p) {
         p->dow = BCD_TO_DECIMAL(dow);
         p->days = BCD_TO_DECIMAL(days);
         p->months = BCD_TO_DECIMAL(months);
-        p->years = (uint16_t)BCD_TO_DECIMAL(centuries) * 100 + (uint16_t)BCD_TO_DECIMAL(years);
+        p->years = (u16)BCD_TO_DECIMAL(centuries) * 100 + (u16)BCD_TO_DECIMAL(years);
     } else {
         p->seconds = seconds;
         p->minutes = minutes;
@@ -229,7 +229,7 @@ void get_real_time_clock(real_time_clock_info_t *p) {
         p->dow = dow;
         p->days = days;
         p->months = months;
-        p->years = (uint16_t)centuries * 100 + (uint16_t)years;
+        p->years = (u16)centuries * 100 + (u16)years;
     }
 
     // convert hour to 24h format
@@ -243,7 +243,7 @@ void get_real_time_clock(real_time_clock_info_t *p) {
 static inline bool is_leap_year(int year) { return (year % 4 == 0) && ((year % 100 != 0) || (year % 400 == 0)); }
 static inline int leap_years_till_including_year(int year) { return (year / 4) - (year / 100) + (year / 400); }
 
-uint32_t get_seconds_since_1970() {
+u32 get_seconds_since_1970() {
     static int days_in_month[12] = {31,28,31,30,31,30,31,31,30,31,30,31};
 
     // ideally, this should be converted to UTC first, hence we need to know the timezone
@@ -251,7 +251,7 @@ uint32_t get_seconds_since_1970() {
     real_time_clock_info_t rtc;
     get_real_time_clock(&rtc);
     
-    uint32_t days = 0;
+    u32 days = 0;
 
     days += (rtc.years - 1970) * 365;
     days += leap_years_till_including_year(rtc.years - 1) - leap_years_till_including_year(1970 - 1);

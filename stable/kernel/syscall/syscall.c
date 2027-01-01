@@ -16,13 +16,13 @@ MODULE("SYSCALL", LOG_LEVEL_WARN);
 
 
 // in this file we freely convert from u32 to pointers and vice versa
-_Static_assert(sizeof(uint32_t) == sizeof(void *));
+_Static_assert(sizeof(u32) == sizeof(void *));
 
 
-static inline void sys_log_entry(process_t *proc, int level, const char *file, int line, uint8_t *buffer) {
+static inline void sys_log_entry(process_t *proc, int level, const char *file, int line, u8 *buffer) {
     logger_append("SYSLOG", file, line, proc->name, proc->pid, level, "%s", buffer);
 }
-static inline void sys_log_hex(process_t *proc, int level, uint8_t *address, uint32_t length, uint32_t starting_num) {
+static inline void sys_log_hex(process_t *proc, int level, u8 *address, u32 length, u32 starting_num) {
     logger_append_hex("SYSLOG", NULL, 0, proc->name, proc->pid, level, address, length, starting_num);
 }
 static inline void sys_log_proc(process_t *proc, int level) {
@@ -37,7 +37,7 @@ static inline int sys_exit(int exit_code) {
     proc_exit(running_process(), exit_code);
     return 0;
 }
-static inline int sys_sleep(uint32_t milliseconds) {
+static inline int sys_sleep(u32 milliseconds) {
     proc_sleep(running_process(), milliseconds);
     return 0;
 }
@@ -86,7 +86,7 @@ static inline int sys_fstat(int handle, vfs_stat_t *out) {
     if (f == NULL) return ERR_BAD_FILE;
     return vfs_fstat(f, out);
 }
-static inline int sys_ioctl(int handle, uint32_t cmd, long arg) {
+static inline int sys_ioctl(int handle, u32 cmd, long arg) {
     open_file_t *f = proc_get_open_file(running_process(), handle);
     if (f == NULL) return ERR_BAD_FILE;
     return vfs_ioctl(f, cmd, arg);
@@ -143,7 +143,7 @@ static inline int sys_get_clocktime(clocktime_t *ct) {
 
     return OK;
 }
-static inline int sys_uptime(uint64_t *msecs) {
+static inline int sys_uptime(u64 *msecs) {
     *msecs = timer_get_uptime_msecs();
     return OK;
 }
@@ -162,9 +162,9 @@ static inline int sys_svc_unregister(service_id_t id) {
     return err ? -1 : 0;
 }
 
-static inline int sys_svc_lookup(service_id_t id, uint32_t *out_pid) {
+static inline int sys_svc_lookup(service_id_t id, u32 *out_pid) {
     pid_t registered_pid = 0;
-    uint32_t registered_gen = 0;
+    u32 registered_gen = 0;
     error_t err = svc_lookup(id, &registered_pid, &registered_gen);
     if (err)
         return -1;
@@ -196,10 +196,10 @@ static inline int sys_ipc_reply(pid_t target_pid, ipc_message_t *response_ptr) {
         return -404;
     return proc_reply(running_process(), recipient, response_ptr);
 }
-static inline int sys_shm_create(size_t bytes, uint32_t flags, shm_id_t *id_ptr) {
+static inline int sys_shm_create(size_t bytes, u32 flags, shm_id_t *id_ptr) {
     return proc_shm_create(running_process(), bytes, flags, id_ptr);
 }
-static inline int sys_shm_map(shm_id_t id, uint32_t flags, uintptr_t *out_addr) {
+static inline int sys_shm_map(shm_id_t id, u32 flags, uintptr_t *out_addr) {
     return proc_shm_map(running_process(), id, flags, out_addr);
 }
 static inline int sys_shm_unmap(virt_addr_t addr) {
@@ -227,12 +227,12 @@ void isr_syscall(interrupt_frame_t *frame) {
 
     // it seems we are in the stack of the user process
     int return_value = 0;
-    uint32_t arg0 = frame->eax; // usuallys the sysno
-    uint32_t arg1 = frame->ebx;
-    uint32_t arg2 = frame->ecx;
-    uint32_t arg3 = frame->edx;
-    uint32_t arg4 = frame->esi;
-    uint32_t arg5 = frame->edi;
+    u32 arg0 = frame->eax; // usuallys the sysno
+    u32 arg1 = frame->ebx;
+    u32 arg2 = frame->ecx;
+    u32 arg3 = frame->edx;
+    u32 arg4 = frame->esi;
+    u32 arg5 = frame->edi;
 
     switch (arg0) {
         case SYS_ECHO_TEST:
@@ -242,10 +242,10 @@ void isr_syscall(interrupt_frame_t *frame) {
             return_value = arg1 + arg2 + arg3 + arg4 + arg5;
             break;
         case SYS_LOG_ENTRY: // level, file, line, message
-            sys_log_entry(running_process(), arg1, (uint8_t *)arg2, arg3, (uint8_t *)arg4);
+            sys_log_entry(running_process(), arg1, (u8 *)arg2, arg3, (u8 *)arg4);
             break;
         case SYS_LOG_HEX_DUMP: // arg1 = level
-            sys_log_hex(running_process(), arg1, (uint8_t *)arg2, (uint32_t)arg3, (uint32_t)arg4);
+            sys_log_hex(running_process(), arg1, (u8 *)arg2, (u32)arg3, (u32)arg4);
             break;
         case SYS_LOG_PROC_DUMP: // arg1 = level
             sys_log_proc(running_process(), arg1);
@@ -340,7 +340,7 @@ void isr_syscall(interrupt_frame_t *frame) {
             return_value = sys_yield();
             break;
         case SYS_SLEEP:   // arg1 = millisecs
-            return_value = sys_sleep((uint32_t)arg1);
+            return_value = sys_sleep((u32)arg1);
             break;
         case SYS_EXIT:   // arg1 = exit code
             return_value = sys_exit(arg1);
@@ -349,7 +349,7 @@ void isr_syscall(interrupt_frame_t *frame) {
             return_value = (int)sys_sbrk(arg1);
             break;
         case SYS_GET_UPTIME:   // returns msecs since boot (32 bits = 49 days)
-            sys_uptime((uint64_t *)arg1);
+            sys_uptime((u64 *)arg1);
             break;
         case SYS_GET_CLOCK:   // arg1 = clocktime pointer
             sys_get_clocktime((clocktime_t *)arg1);
@@ -364,7 +364,7 @@ void isr_syscall(interrupt_frame_t *frame) {
             return_value = sys_svc_unregister(arg1);
             break;
         case SYS_SVC_LOOKUP:
-            return_value = sys_svc_lookup(arg1, (uint32_t *)arg2);
+            return_value = sys_svc_lookup(arg1, (u32 *)arg2);
             break;
         case SYS_SVC_INFO:
             return_value = sys_svc_stat(arg1, (svc_info_t *)arg2);
@@ -382,10 +382,10 @@ void isr_syscall(interrupt_frame_t *frame) {
             return_value = sys_ipc_reply((pid_t)arg1, (ipc_message_t *)arg2);
             break;
         case SYS_SHM_CREATE:  // args: bytes, flags, ptr to accept shm_id
-            return_value = sys_shm_create((size_t)arg1, (uint32_t)arg2, (shm_id_t *)arg3);
+            return_value = sys_shm_create((size_t)arg1, (u32)arg2, (shm_id_t *)arg3);
             break;
         case SYS_SHM_MAP:  // args: shm_id, flags (returns virt address)
-            return_value = sys_shm_map((shm_id_t)arg1, (uint32_t)arg2, (uintptr_t *)arg3);
+            return_value = sys_shm_map((shm_id_t)arg1, (u32)arg2, (uintptr_t *)arg3);
             break;
         case SYS_SHM_UNMAP:  // args: virt address
             return_value = sys_shm_unmap((virt_addr_t)arg1);
@@ -410,7 +410,7 @@ void isr_syscall(interrupt_frame_t *frame) {
     
     if (stack_guard != STACK_GUARD_MAGIC_NUMBER) {
         log_critical("Syscall garbled stack detected! Stack dump follows, from guard downwards");
-        log_debug_hex((void *)&stack_guard, 16 * 16, (uint32_t)&stack_guard);
+        log_debug_hex((void *)&stack_guard, 16 * 16, (u32)&stack_guard);
     }
     // if (return_value < 0)
     //     log_warn("proc %s (pid %d) -> syscall(%d, %d, %d, %d, %d, %d) returning %d", 

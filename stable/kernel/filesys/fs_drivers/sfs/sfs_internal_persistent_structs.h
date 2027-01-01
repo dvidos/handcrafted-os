@@ -9,8 +9,8 @@
 
  #include "../../../include/uapi/base.h"
 
-typedef uint32_t block_no_t;
-typedef uint32_t inode_no_t;
+typedef u32 block_no_t;
+typedef u32 inode_no_t;
 
 typedef struct stored_superblock stored_superblock;
 typedef struct block_range block_range;
@@ -35,8 +35,8 @@ typedef struct sfs_mount_data sfs_mount_data;
  * used in inodes to define the disk blocks the file occupies
  */
 struct block_range {
-    uint32_t first_block_no;
-    uint32_t blocks_count;
+    u32 first_block_no;
+    u32 blocks_count;
 } __attribute__((packed));
 
 
@@ -69,20 +69,20 @@ struct block_range {
  * persisted in the inodes database file
  */
 struct stored_inode { // target size: 64
-    uint16_t type_perms;       // see STORED_INODE_XXX flags
-    uint8_t user_id;
-    uint8_t group_id;
+    u16 type_perms;       // see STORED_INODE_XXX flags
+    u8 user_id;
+    u8 group_id;
     
-    uint32_t file_size;        // 32 bits mean max 4GB file size.
-    uint32_t allocated_blocks; // 24 bits would be enough, we could use the other 8 for flags
-    uint32_t padding;
+    u32 file_size;        // 32 bits mean max 4GB file size.
+    u32 allocated_blocks; // 24 bits would be enough, we could use the other 8 for flags
+    u32 padding;
 
-    uint32_t created_at;   // seconds since epoch, when file was created
-    uint32_t modified_at;  // seconds since epoch, when data was modified.
+    u32 created_at;   // seconds since epoch, when file was created
+    u32 modified_at;  // seconds since epoch, when data was modified.
 
     block_range ranges[RANGES_IN_INODE]; // size: 4 * 8 = 32
-    uint32_t indirect_ranges_block_no; // this should be aligned to 4 bytes...
-    uint32_t double_indirect_block_no; // this should be aligned to 4 bytes...
+    u32 indirect_ranges_block_no; // this should be aligned to 4 bytes...
+    u32 double_indirect_block_no; // this should be aligned to 4 bytes...
 } __attribute__((packed));
 
 
@@ -92,7 +92,7 @@ struct stored_inode { // target size: 64
  */
 struct stored_dir_entry {
     char name[MAX_FILENAME_LENGTH + 1];
-    uint32_t inode_num;
+    u32 inode_num;
 } __attribute__((packed));
 
 
@@ -111,42 +111,42 @@ struct stored_dir_entry {
 struct stored_superblock { // must be up to 512 bytes, in order to read from unknown device
     // offset x000
     char magic[4];                 // e.g. "SFS1" version can be in here
-    uint16_t direntry_size;        // currently 64 bytes. to ensure same size when mounting
-    uint16_t inode_size;           // currently 64 bytes. to ensure same size when mounting
-    uint32_t num_inodes;           // e.g. 512 through 640K
-    uint32_t dummy0;
+    u16 direntry_size;        // currently 64 bytes. to ensure same size when mounting
+    u16 inode_size;           // currently 64 bytes. to ensure same size when mounting
+    u32 num_inodes;           // e.g. 512 through 640K
+    u32 dummy0;
 
     // offset x010
-    uint32_t sector_size;          // typically 512 to 4K, device driven
-    uint32_t sectors_per_block;    // typically 1-8, for a block size of 512..4kB
-    uint32_t block_size_in_bytes;  // typically 512, 1024, 2048 or 4096.
-    uint32_t blocks_in_device;     // typically 2k..10M
+    u32 sector_size;          // typically 512 to 4K, device driven
+    u32 sectors_per_block;    // typically 1-8, for a block size of 512..4kB
+    u32 block_size_in_bytes;  // typically 512, 1024, 2048 or 4096.
+    u32 blocks_in_device;     // typically 2k..10M
 
     // offset 0x020
-    uint32_t inodes_per_block;
-    uint32_t ranges_per_block;
-    uint32_t dummy1a;
-    uint32_t dummy1b;
+    u32 inodes_per_block;
+    u32 ranges_per_block;
+    u32 dummy1a;
+    u32 dummy1b;
 
     // offset 0x030
-    uint32_t inodes_bitmap_first_block;
-    uint32_t inodes_bitmap_num_blocks;
-    uint32_t inodes_array_first_block;
-    uint32_t inodes_array_num_blocks;
+    u32 inodes_bitmap_first_block;
+    u32 inodes_bitmap_num_blocks;
+    u32 inodes_array_first_block;
+    u32 inodes_array_num_blocks;
 
     // offset 0x040
-    uint32_t blocks_bitmap_first_block;   // typically block 1 (0 is superblock)
-    uint32_t blocks_bitmap_num_blocks;  // typically 1 through 16 blocks
-    uint32_t dummy2a;
-    uint32_t dummy2b;
+    u32 blocks_bitmap_first_block;   // typically block 1 (0 is superblock)
+    u32 blocks_bitmap_num_blocks;  // typically 1 through 16 blocks
+    u32 dummy2a;
+    u32 dummy2b;
 
     // offset 0x050
     char volume_label[32]; 
 
     char dummy_filler[512
         -4
-        -2*sizeof(uint16_t)
-        -18*sizeof(uint32_t)
+        -2*sizeof(u16)
+        -18*sizeof(u32)
         -32
     ];
 } __attribute__((packed));

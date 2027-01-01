@@ -27,44 +27,44 @@ MODULE("GDT", LOG_LEVEL_INFO);
 #define FLAGS_LONG(x)              (((x) & 0x01) << 1) // 0 for 16/32 bit, 1 for long mode (64 bit)
 
 struct gdt_segment_descriptor32 {
-    uint16_t limit_low16;
-    uint16_t base_low16;
-    uint8_t  base_3rd_byte;
-    uint8_t  access;
-    uint8_t  limit_high_4bits: 4;
-    uint8_t  flags: 4;
-    uint8_t  base_4th_byte;
+    u16 limit_low16;
+    u16 base_low16;
+    u8  base_3rd_byte;
+    u8  access;
+    u8  limit_high_4bits: 4;
+    u8  flags: 4;
+    u8  base_4th_byte;
 } __attribute__((packed));
 
 struct gdt_descriptor32 {
-    uint16_t size;
-    uint32_t offset;
+    u16 size;
+    u32 offset;
 } __attribute__((packed));
 
 struct gdt_descriptor64 {
-    uint16_t size;
-    uint64_t offset;
+    u16 size;
+    u64 offset;
 } __attribute__((packed));
 
 typedef struct tss_t {
-    uint32_t prev_tss;
-    uint32_t esp0;
-    uint32_t ss0;
+    u32 prev_tss;
+    u32 esp0;
+    u32 ss0;
 
-    uint32_t esp1;
-    uint32_t ss1;
-    uint32_t esp2;
-    uint32_t ss2;
+    u32 esp1;
+    u32 ss1;
+    u32 esp2;
+    u32 ss2;
 
-    uint32_t cr3;
-    uint32_t eip;
-    uint32_t eflags;
-    uint32_t eax, ecx, edx, ebx;
-    uint32_t esp, ebp, esi, edi;
-    uint32_t es, cs, ss, ds, fs, gs;
-    uint32_t ldt;
-    uint16_t trap;
-    uint16_t iomap_base;
+    u32 cr3;
+    u32 eip;
+    u32 eflags;
+    u32 eax, ecx, edx, ebx;
+    u32 esp, ebp, esi, edi;
+    u32 es, cs, ss, ds, fs, gs;
+    u32 ldt;
+    u16 trap;
+    u16 iomap_base;
 } __attribute__((packed)) tss_t;
 
 static struct gdt_segment_descriptor32 descriptors[6];
@@ -73,7 +73,7 @@ static tss_t tss  __attribute__((aligned(16))) ;
 uintptr_t tss_address;
 
 // this method defined in assembly
-extern void load_gdt_descriptor(uint32_t);
+extern void load_gdt_descriptor(u32);
 
 static void init_tss()
 {
@@ -86,7 +86,7 @@ static void init_tss()
     tss_address = (uintptr_t)&tss;
 }
 
-static void load_tss(uint16_t selector)
+static void load_tss(u16 selector)
 {
     __asm__ __volatile__("ltr %0" : : "r"(selector));
 }
@@ -100,7 +100,7 @@ static void load_tss(uint16_t selector)
 // | 4th byte | 4 bits   | hi 4 bits | 8 bits   | 3rd byte | 2nd byte | low byte | 2nd byte | low byte |
 // +----------+----------+-----------+----------+----------+----------+----------+----------+----------+
 // see also https://github.com/programmingmind/OS/blob/master/tables.c
-void set_descriptor(uint8_t entry, uint32_t base, uint32_t limit, uint8_t access, uint8_t flags) {
+void set_descriptor(u8 entry, u32 base, u32 limit, u8 access, u8 flags) {
     if (limit > 65536) {
         limit = limit >> 12; // now measuring in 4kb chunks instead of bytes
         flags |= FLAGS_GRANULARITY(1);
@@ -159,7 +159,7 @@ void init_gdt() {
     
     // segment 0x28 (decimal 40) will be TSS (for stack switch between rings 0-3)
     set_descriptor(5,
-        (uint32_t)&tss,
+        (u32)&tss,
         sizeof(struct tss_t) - 1,  // for TSS we do minus one
         ACCESS_PRESENT(1) |
         ACCESS_DESCRIPTOR_TYPE(0) |
@@ -174,11 +174,11 @@ void init_gdt() {
     log_debug_hex((void *)descriptors, sizeof(descriptors), 0);
     
     gdt.size = sizeof(descriptors);
-    gdt.offset = (uint32_t)descriptors;
+    gdt.offset = (u32)descriptors;
     init_tss();
     
 
-    load_gdt_descriptor((uint32_t)&gdt);
+    load_gdt_descriptor((u32)&gdt);
     load_tss(TSS_SELECTOR);
 
     log_debug("  tss address: 0x%x", tss_address);

@@ -4,8 +4,8 @@
 
 
 void test_kernel_heap() {
-    uint32_t block_size = kernel_heap_block_size();
-    uint32_t free_mem = kernel_heap_free_size();
+    u32 block_size = kernel_heap_block_size();
+    u32 free_mem = kernel_heap_free_size();
 
     kernel_heap_verify();
 

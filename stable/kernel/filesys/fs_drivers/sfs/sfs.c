@@ -76,8 +76,8 @@ static error_t sfs_driver_sync(superblock_t *sb) {
     return sfs_sync_fs_mount_data((sfs_mount_data *)sb->driver_priv_data);
 }
 
-static size_t auto_determine_block_size(uint32_t sector_size, uint64_t dev_capacity) {
-    uint32_t block_size = 0;
+static size_t auto_determine_block_size(u32 sector_size, u64 dev_capacity) {
+    u32 block_size = 0;
 
     if      (dev_capacity <=  2 * MB) block_size =  512;
     else if (dev_capacity <=  8 * MB) block_size = 1024;
@@ -90,11 +90,11 @@ static size_t auto_determine_block_size(uint32_t sector_size, uint64_t dev_capac
     return block_size;
 }
 
-static size_t auto_determine_inodes_count(uint64_t dev_capacity, size_t block_size) {
+static size_t auto_determine_inodes_count(u64 dev_capacity, size_t block_size) {
     // assuming 8-16kB average file size, divide capacity to find inode count
     size_t estimated_average_file_size = 8 * 1024; 
 
-    uint32_t inodes_count = (uint32_t)(dev_capacity / estimated_average_file_size);
+    u32 inodes_count = (u32)(dev_capacity / estimated_average_file_size);
     // min to 512 for small drives
     inodes_count = inodes_count < 512 ? 512 : inodes_count;
 
@@ -107,7 +107,7 @@ static size_t auto_determine_inodes_count(uint64_t dev_capacity, size_t block_si
     return inodes_count;
 }
 
-static inline error_t write_fs_block(block_device_t *dev, uint32_t sectors_per_block, uint32_t block_no, void *buffer) {
+static inline error_t write_fs_block(block_device_t *dev, u32 sectors_per_block, u32 block_no, void *buffer) {
     return dev->ops->write_sectors(dev, block_no * sectors_per_block, sectors_per_block, buffer);
 }
 
@@ -117,10 +117,10 @@ static error_t sfs_driver_mkfs(block_device_t *dev) {
     bitmap_t *blocks_bitmap = NULL;
     bitmap_t *inodes_bitmap = NULL;
 
-    uint64_t dev_capacity_bytes = dev->block_size * dev->total_blocks;
-    uint32_t fs_block_size = auto_determine_block_size(dev->block_size, dev_capacity_bytes);
-    uint32_t num_inodes = auto_determine_inodes_count(dev_capacity_bytes, dev->block_size);
-    uint32_t bsects = fs_block_size / dev->block_size;
+    u64 dev_capacity_bytes = dev->block_size * dev->total_blocks;
+    u32 fs_block_size = auto_determine_block_size(dev->block_size, dev_capacity_bytes);
+    u32 num_inodes = auto_determine_inodes_count(dev_capacity_bytes, dev->block_size);
+    u32 bsects = fs_block_size / dev->block_size;
 
     // --- superblock ---
     sb = kmalloc(sizeof(stored_superblock));
@@ -148,9 +148,9 @@ static error_t sfs_driver_mkfs(block_device_t *dev) {
     // create block bitmaps, mark used blocks
     blocks_bitmap = create_bitmap(sb->blocks_in_device, sb->blocks_bitmap_num_blocks);
     blocks_bitmap->ops->mark_used(blocks_bitmap, 0); // superblock
-    for (uint32_t i = 0; i < sb->inodes_bitmap_num_blocks; i++) blocks_bitmap->ops->mark_used(blocks_bitmap, sb->inodes_bitmap_first_block + i);
-    for (uint32_t i = 0; i < sb->inodes_array_num_blocks;  i++) blocks_bitmap->ops->mark_used(blocks_bitmap, sb->inodes_array_first_block  + i);
-    for (uint32_t i = 0; i < sb->blocks_bitmap_num_blocks; i++) blocks_bitmap->ops->mark_used(blocks_bitmap, sb->blocks_bitmap_first_block + i);
+    for (u32 i = 0; i < sb->inodes_bitmap_num_blocks; i++) blocks_bitmap->ops->mark_used(blocks_bitmap, sb->inodes_bitmap_first_block + i);
+    for (u32 i = 0; i < sb->inodes_array_num_blocks;  i++) blocks_bitmap->ops->mark_used(blocks_bitmap, sb->inodes_array_first_block  + i);
+    for (u32 i = 0; i < sb->blocks_bitmap_num_blocks; i++) blocks_bitmap->ops->mark_used(blocks_bitmap, sb->blocks_bitmap_first_block + i);
 
     // create inode bitmaps, mark used inodes
     inodes_bitmap = create_bitmap(sb->num_inodes, sb->inodes_bitmap_num_blocks);
@@ -169,12 +169,12 @@ static error_t sfs_driver_mkfs(block_device_t *dev) {
 
     // save zeros for all bitmaps and inodes
     memset(block_buffer, 0, fs_block_size);
-    for (uint32_t i = 0; i < sb->inodes_bitmap_num_blocks; i++) { if ((err = write_fs_block(dev, bsects, sb->inodes_bitmap_first_block + i, block_buffer)) != OK) goto cleanup; }
-    for (uint32_t i = 0; i < sb->inodes_array_num_blocks;  i++) { if ((err = write_fs_block(dev, bsects, sb->inodes_array_first_block  + i, block_buffer)) != OK) goto cleanup; }
-    for (uint32_t i = 0; i < sb->blocks_bitmap_num_blocks; i++) { if ((err = write_fs_block(dev, bsects, sb->blocks_bitmap_first_block + i, block_buffer)) != OK) goto cleanup; }
+    for (u32 i = 0; i < sb->inodes_bitmap_num_blocks; i++) { if ((err = write_fs_block(dev, bsects, sb->inodes_bitmap_first_block + i, block_buffer)) != OK) goto cleanup; }
+    for (u32 i = 0; i < sb->inodes_array_num_blocks;  i++) { if ((err = write_fs_block(dev, bsects, sb->inodes_array_first_block  + i, block_buffer)) != OK) goto cleanup; }
+    for (u32 i = 0; i < sb->blocks_bitmap_num_blocks; i++) { if ((err = write_fs_block(dev, bsects, sb->blocks_bitmap_first_block + i, block_buffer)) != OK) goto cleanup; }
 
     // create & save root dir inode
-    uint32_t first_data_block_no = 0;
+    u32 first_data_block_no = 0;
     if (!blocks_bitmap->ops->find_next_free(blocks_bitmap, &first_data_block_no)) return traceable(ERR_NO_SPACE_LEFT);
     blocks_bitmap->ops->mark_used(blocks_bitmap, first_data_block_no);
     memset(block_buffer, 0, fs_block_size);
@@ -246,8 +246,8 @@ static error_t sfs_driver_lookup(inode_t *dir, const char *name, inode_t *out) {
     if (err) return traceable(err);
     if (!stored_inode_is_dir(parent_inode)) return traceable(ERR_NOT_A_DIRECTORY);
 
-    uint32_t rec_no;
-    uint32_t target_inode_no;
+    u32 rec_no;
+    u32 target_inode_no;
     err = sfs_find_direntry(md, parent_inode, name, &rec_no, &target_inode_no);
     if (err) return traceable(err);
     
@@ -387,7 +387,7 @@ static ssize_t sfs_driver_readdir(open_file_t *dir_handle, vfs_dirent_t *out) {
     // for the next valid 'stored_dir_entry'.
     // This offset is managed by the driver and aligns with the concept of
     // an opaque stream position (cookie) for readdir operations.
-    uint32_t current_physical_scan_offset = dir_handle->offset;
+    u32 current_physical_scan_offset = dir_handle->offset;
 
     // Loop to find the next valid directory entry from the current scan offset.
     while (current_physical_scan_offset < dir_inode->file_size) {
@@ -473,8 +473,8 @@ static error_t sfs_driver_closedir(open_file_t *dir_handle) {
 
 static error_t sfs_driver_mkdir(inode_t *parent, const char *name, inode_t *out) { 
     sfs_mount_data *md = (sfs_mount_data *)parent->sb->driver_priv_data;
-    uint32_t inode_no;
-    uint32_t rec_no;
+    u32 inode_no;
+    u32 rec_no;
     error_t err;
 
     if (is_name_reserved(name))
@@ -520,8 +520,8 @@ static error_t sfs_driver_mkdir(inode_t *parent, const char *name, inode_t *out)
 
 static error_t sfs_driver_rmdir(inode_t *parent, const char *name) {
     sfs_mount_data *md = (sfs_mount_data *)parent->sb->driver_priv_data;
-    uint32_t inode_no;
-    uint32_t rec_no;
+    u32 inode_no;
+    u32 rec_no;
     error_t err;
 
     if (is_name_reserved(name))
@@ -566,8 +566,8 @@ static error_t sfs_driver_rmdir(inode_t *parent, const char *name) {
 
 static error_t sfs_driver_create(inode_t *parent, const char *name, int type, uid_t uid, gid_t gid, inode_t *out) {
     sfs_mount_data *md = (sfs_mount_data *)parent->sb->driver_priv_data;
-    uint32_t inode_no;
-    uint32_t rec_no;
+    u32 inode_no;
+    u32 rec_no;
     error_t err;
 
     if (name == NULL || strlen(name) == 0 || strchr(name, '/') != NULL || is_name_reserved(name))
@@ -610,8 +610,8 @@ static error_t sfs_driver_create(inode_t *parent, const char *name, int type, ui
 
 static error_t sfs_driver_unlink(inode_t *parent, const char *name) {
     sfs_mount_data *md = (sfs_mount_data *)parent->sb->driver_priv_data;
-    uint32_t inode_no;
-    uint32_t rec_no;
+    u32 inode_no;
+    u32 rec_no;
     error_t err;
 
     if (is_name_reserved(name))
@@ -670,7 +670,7 @@ static error_t sfs_driver_stat(inode_t *n, vfs_stat_t *out) {
     return OK;
 }
 
-static error_t sfs_driver_chmod(inode_t *n, uint32_t mode) {
+static error_t sfs_driver_chmod(inode_t *n, u32 mode) {
     sfs_mount_data *md = (sfs_mount_data *)n->sb->driver_priv_data;
     stored_inode *inode;
     error_t err = md->inode_cache->ops->get(md->inode_cache, n->inode_num, (void **)&inode);
@@ -716,7 +716,7 @@ static error_t sfs_driver_truncate(inode_t *n, size_t size) {
     }
 
     if (size > inode->file_size) {
-        uint32_t block_size = md->superblock->block_size_in_bytes;
+        u32 block_size = md->superblock->block_size_in_bytes;
         while (inode->file_size < size) {
             err = sfs_node_expand_data_blocks(md, inode);
             if (err) return traceable(err);

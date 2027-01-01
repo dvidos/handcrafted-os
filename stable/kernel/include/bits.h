@@ -8,29 +8,29 @@
 #define SET_BIT(value, bitno)      ((value) | MASK_ON(bitno))
 #define CLEAR_BIT(value, bitno)    ((value) & MASK_OFF(bitno))
 
-#define HIGH_BYTE(value)       (uint8_t)(((value) >> 8) & 0xFF)
-#define LOW_BYTE(value)        (uint8_t)(((value) >> 0) & 0xFF)
+#define HIGH_BYTE(value)       (u8)(((value) >> 8) & 0xFF)
+#define LOW_BYTE(value)        (u8)(((value) >> 0) & 0xFF)
 
-#define HIGH_WORD(value)       (uint16_t)(((value) >> 16) & 0xFFFF)
-#define LOW_WORD(value)        (uint16_t)(((value) >>  0) & 0xFFFF)
+#define HIGH_WORD(value)       (u16)(((value) >> 16) & 0xFFFF)
+#define LOW_WORD(value)        (u16)(((value) >>  0) & 0xFFFF)
       
-#define HIGH_DWORD(value)      (uint32_t)(((value) >> 32) & 0xFFFFFFFF)
-#define LOW_DWORD(value)       (uint32_t)(((value) >>  0) & 0xFFFFFFFF)
+#define HIGH_DWORD(value)      (u32)(((value) >> 32) & 0xFFFFFFFF)
+#define LOW_DWORD(value)       (u32)(((value) >>  0) & 0xFFFFFFFF)
 
 
-#define EIGHTTH_BYTE(value)    (uint8_t)(((value) >> 56) & 0xFF)
-#define SEVENTH_BYTE(value)    (uint8_t)(((value) >> 48) & 0xFF)
-#define SIXTH_BYTE(value)      (uint8_t)(((value) >> 40) & 0xFF)
-#define FIFTH_BYTE(value)      (uint8_t)(((value) >> 32) & 0xFF)
-#define FOURTH_BYTE(value)     (uint8_t)(((value) >> 24) & 0xFF)
-#define THIRD_BYTE(value)      (uint8_t)(((value) >> 16) & 0xFF)
-#define SECOND_BYTE(value)     (uint8_t)(((value) >>  8) & 0xFF)
-#define FIRST_BYTE(value)      (uint8_t)(((value) >>  0) & 0xFF)
+#define EIGHTTH_BYTE(value)    (u8)(((value) >> 56) & 0xFF)
+#define SEVENTH_BYTE(value)    (u8)(((value) >> 48) & 0xFF)
+#define SIXTH_BYTE(value)      (u8)(((value) >> 40) & 0xFF)
+#define FIFTH_BYTE(value)      (u8)(((value) >> 32) & 0xFF)
+#define FOURTH_BYTE(value)     (u8)(((value) >> 24) & 0xFF)
+#define THIRD_BYTE(value)      (u8)(((value) >> 16) & 0xFF)
+#define SECOND_BYTE(value)     (u8)(((value) >>  8) & 0xFF)
+#define FIRST_BYTE(value)      (u8)(((value) >>  0) & 0xFF)
   
-#define FOURTH_WORD(value)     (uint16_t)(((value) >> 48) & 0xFFFF)
-#define THIRD_WORD(value)      (uint16_t)(((value) >> 32) & 0xFFFF)
-#define SECOND_WORD(value)     (uint16_t)(((value) >> 16) & 0xFFFF)
-#define FIRST_WORD(value)      (uint16_t)(((value) >>  0) & 0xFFFF)
+#define FOURTH_WORD(value)     (u16)(((value) >> 48) & 0xFFFF)
+#define THIRD_WORD(value)      (u16)(((value) >> 32) & 0xFFFF)
+#define SECOND_WORD(value)     (u16)(((value) >> 16) & 0xFFFF)
+#define FIRST_WORD(value)      (u16)(((value) >>  0) & 0xFFFF)
 
 
 // e.g. MASK_OF(4) --> 0xF

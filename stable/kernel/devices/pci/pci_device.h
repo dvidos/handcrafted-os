@@ -14,103 +14,103 @@ typedef struct pci_device_ops         pci_device_ops_t;
 
 struct pci_header_0x00_values {
     // 0x10
-    uint32_t bar0; // base address register
+    u32 bar0; // base address register
     // 0x14
-    uint32_t bar1; // base address register
+    u32 bar1; // base address register
     // 0x18
-    uint32_t bar2; // base address register
+    u32 bar2; // base address register
     // 0x1C
-    uint32_t bar3; // base address register
+    u32 bar3; // base address register
     // 0x20
-    uint32_t bar4; // base address register
+    u32 bar4; // base address register
     // 0x24
-    uint32_t bar5; // base address register
+    u32 bar5; // base address register
     // 0x28
-    uint32_t cardbus_cis_pointer;
+    u32 cardbus_cis_pointer;
     // 0x2C
-    uint16_t subsystem_id;
-    uint16_t subsystem_vendor_id;
+    u16 subsystem_id;
+    u16 subsystem_vendor_id;
     // 0x30
-    uint32_t expansion_rom_base_address;
+    u32 expansion_rom_base_address;
     // 0x34
-    uint32_t reserved0 : 24;
-    uint32_t capabilities_pointer : 8;
+    u32 reserved0 : 24;
+    u32 capabilities_pointer : 8;
     // 0x38
-    uint32_t reserved1;
+    u32 reserved1;
     // 0x3C
-    uint8_t  max_latency;
-    uint8_t  min_grant;
-    uint8_t  interrupt_pin;
-    uint8_t  interrupt_line;
+    u8  max_latency;
+    u8  min_grant;
+    u8  interrupt_pin;
+    u8  interrupt_line;
 } __attribute__((packed));
 
 struct pci_header_0x01_values {
-    uint32_t bar0; // base address register
-    uint32_t bar1; // base address register
-    uint8_t  secondary_latency_timer;
-    uint8_t  subordinate_bus_number;
-    uint8_t  secondary_bus_number;
-    uint8_t  primary_bus_number;
-    uint16_t secondary_status;
-    uint8_t  io_limit;
-    uint8_t  io_base;
-    uint16_t memory_limit;
-    uint16_t memory_base;
-    uint16_t prefetchable_memory_limit;
-    uint16_t prefetchable_memory_base;
-    uint32_t prefetchable_base_upper_32_bits;
-    uint32_t prefetchable_limit_upper_32_bits;
-    uint16_t io_limit_upper_16_bits;
-    uint16_t io_base_upper_16_bits;
-    uint32_t reseved0 : 24;
-    uint32_t capabilities_pointer : 8;
-    uint32_t expansion_rom_base_address;
-    uint16_t bridge_control;
-    uint8_t  interrupt_pin;
-    uint8_t  interrupt_line;
+    u32 bar0; // base address register
+    u32 bar1; // base address register
+    u8  secondary_latency_timer;
+    u8  subordinate_bus_number;
+    u8  secondary_bus_number;
+    u8  primary_bus_number;
+    u16 secondary_status;
+    u8  io_limit;
+    u8  io_base;
+    u16 memory_limit;
+    u16 memory_base;
+    u16 prefetchable_memory_limit;
+    u16 prefetchable_memory_base;
+    u32 prefetchable_base_upper_32_bits;
+    u32 prefetchable_limit_upper_32_bits;
+    u16 io_limit_upper_16_bits;
+    u16 io_base_upper_16_bits;
+    u32 reseved0 : 24;
+    u32 capabilities_pointer : 8;
+    u32 expansion_rom_base_address;
+    u16 bridge_control;
+    u8  interrupt_pin;
+    u8  interrupt_line;
 } __attribute__((packed));
 
 // note 0x02 header is 56 bytes long, not 48, as the others
 struct pci_header_0x02_values {
-    uint32_t cardbus_base_address;
-    uint16_t secondary_status;
-    uint8_t  reserved0;
-    uint8_t  offset_of_capabilities_list;
-    uint8_t  cardbus_latency_timer;
-    uint8_t  subordinate_bus_number;
-    uint8_t  cardbus_bus_number;
-    uint8_t  pci_bus_number;
-    uint32_t memory_base_address_0;
-    uint32_t memory_limit_0;
-    uint32_t memory_base_address_1;
-    uint32_t memory_limit_1;
-    uint32_t io_base_address_0;
-    uint32_t io_limit_0;
-    uint32_t io_base_address_1;
-    uint32_t io_limit_1;
-    uint16_t bridge_control;
-    uint8_t  interrupt_pin;
-    uint8_t  interrupt_line;
-    uint16_t subsystem_vendor_id;
-    uint16_t subsystem_device_id;
-    uint32_t pc_card_16bit_legacy_mode_base_address;
+    u32 cardbus_base_address;
+    u16 secondary_status;
+    u8  reserved0;
+    u8  offset_of_capabilities_list;
+    u8  cardbus_latency_timer;
+    u8  subordinate_bus_number;
+    u8  cardbus_bus_number;
+    u8  pci_bus_number;
+    u32 memory_base_address_0;
+    u32 memory_limit_0;
+    u32 memory_base_address_1;
+    u32 memory_limit_1;
+    u32 io_base_address_0;
+    u32 io_limit_0;
+    u32 io_base_address_1;
+    u32 io_limit_1;
+    u16 bridge_control;
+    u8  interrupt_pin;
+    u8  interrupt_line;
+    u16 subsystem_vendor_id;
+    u16 subsystem_device_id;
+    u32 pc_card_16bit_legacy_mode_base_address;
 } __attribute__((packed));
 
 
 // information we collect when enumerating PCI devices
 struct pci_configuration {
-    uint16_t device_id;  // indicates device per vendor
-    uint16_t vendor_id;  // vendors unique ids can be discovered online
-    uint16_t status;     // status bits
-    uint16_t command;    // command
-    uint8_t revision_id; // revision id, provided by the vendor
-    uint8_t prog_if;     // type of programming interface, if any
-    uint8_t sub_class;   // RO, specific type within class type
-    uint8_t class_type;  // RO, the device type, tables exist for this
-    uint8_t cache_line_size; // cache size in 32bit units
-    uint8_t latency_timer;  // the latency timer in units of pci bus cycles
-    uint8_t header_type;
-    uint8_t bist;
+    u16 device_id;  // indicates device per vendor
+    u16 vendor_id;  // vendors unique ids can be discovered online
+    u16 status;     // status bits
+    u16 command;    // command
+    u8 revision_id; // revision id, provided by the vendor
+    u8 prog_if;     // type of programming interface, if any
+    u8 sub_class;   // RO, specific type within class type
+    u8 class_type;  // RO, the device type, tables exist for this
+    u8 cache_line_size; // cache size in 32bit units
+    u8 latency_timer;  // the latency timer in units of pci bus cycles
+    u8 header_type;
+    u8 bist;
     union {
         pci_header_0x00_values_t h00;
         pci_header_0x01_values_t h01;
@@ -123,9 +123,9 @@ struct pci_device {
     const char *id;
     const char *name;
 
-    uint8_t bus_no;
-    uint8_t device_no;
-    uint8_t func_no;
+    u8 bus_no;
+    u8 device_no;
+    u8 func_no;
     pci_configuration_t config;
 
     struct pci_device_ops *ops;
@@ -137,14 +137,14 @@ struct pci_device_ops {
     const char *(*class_name)(pci_device_t *dev);
     const char *(*subclass_name)(pci_device_t *dev);
     
-    uint8_t (*read_config_byte)(pci_device_t *dev, uint8_t offset);
-    uint16_t (*read_config_word)(pci_device_t *dev, uint8_t offset);
-    uint32_t (*read_config_dword)(pci_device_t *dev, uint8_t offset);
+    u8 (*read_config_byte)(pci_device_t *dev, u8 offset);
+    u16 (*read_config_word)(pci_device_t *dev, u8 offset);
+    u32 (*read_config_dword)(pci_device_t *dev, u8 offset);
 
-    void (*write_config_byte)(pci_device_t *dev, uint8_t offset, uint8_t value);
-    void (*write_config_word)(pci_device_t *dev, uint8_t offset, uint16_t value);
-    void (*write_config_dword)(pci_device_t *dev, uint8_t offset, uint32_t value);
+    void (*write_config_byte)(pci_device_t *dev, u8 offset, u8 value);
+    void (*write_config_word)(pci_device_t *dev, u8 offset, u16 value);
+    void (*write_config_dword)(pci_device_t *dev, u8 offset, u32 value);
 };
 
-pci_device_t *discover_pci_device(uint8_t bus, uint8_t device, uint8_t func);
+pci_device_t *discover_pci_device(u8 bus, u8 device, u8 func);
 void discover_all_pci_devices();

@@ -14,21 +14,21 @@ MODULE("KHEAP", LOG_LEVEL_WARN);
 // size refers to the memory area, does not include the memory_block structure
 // sandwich with magic numbers to detect even partial corruption.
 struct memory_block {
-    uint16_t magic1: 12;        // AA uA   (u = used)
-    uint16_t used: 4;           
-    uint32_t size;              // ls nn nn ms (little endian)
+    u16 magic1: 12;        // AA uA   (u = used)
+    u16 used: 4;           
+    u32 size;              // ls nn nn ms (little endian)
     struct memory_block *next;  // ls nn nn ms (split into the two octets)
     struct memory_block *prev;  // ls nn nn ms 
     #ifdef DEBUG_HEAP_OPS
         char *size_explanation;        // 
         char *file;             // xx xx xx xx (split into the two octets)
-        uint16_t ff_indicator;  // FF FF 
-        uint16_t line;          // ls ms (e.g. 27 00) is actually 0x0027 = 39
+        u16 ff_indicator;  // FF FF 
+        u16 line;          // ls ms (e.g. 27 00) is actually 0x0027 = 39
     #else
         char padding[12];
     #endif
-    uint16_t magic2;            // AA 0A
-    uint8_t padding[4];
+    u16 magic2;            // AA 0A
+    u8 padding[4];
 } __attribute__((packed));
 typedef struct memory_block memory_block_t;
 
@@ -40,7 +40,7 @@ _Static_assert((sizeof(memory_block_t) % 16) == 0);
 struct memory_heap {
     void *start_address;
     void *end_address;
-    uint32_t available_memory; // remaining actual memory, leaves out allocated and blocks
+    u32 available_memory; // remaining actual memory, leaves out allocated and blocks
     memory_block_t *list_head;
     memory_block_t *list_tail;
 };
@@ -84,7 +84,7 @@ void init_kernel_heap(void *heap_start, size_t heap_size) {
 }
 
 // allocate a chunk of memory from kernel heap
-void *__kmalloc(size_t size, char *explanation, char *file, uint16_t line) {
+void *__kmalloc(size_t size, char *explanation, char *file, u16 line) {
     // size = size < 256 ? 256 : size;
     
     // find the first free block that is equal or larger than size
@@ -147,7 +147,7 @@ void *__kmalloc(size_t size, char *explanation, char *file, uint16_t line) {
     return ptr;
 }
 
-void *__krealloc(void *old_ptr, size_t new_size, char *expl, char *file, uint16_t line) {
+void *__krealloc(void *old_ptr, size_t new_size, char *expl, char *file, u16 line) {
     // find size of old, don't shrink
     memory_block_t *old_block = (memory_block_t *)(old_ptr - sizeof(memory_block_t));
     if (new_size <= old_block->size)
@@ -164,7 +164,7 @@ void *__krealloc(void *old_ptr, size_t new_size, char *expl, char *file, uint16_
 }
 
 
-char *__kstrdup(const char *str, char *file, uint16_t line) {
+char *__kstrdup(const char *str, char *file, u16 line) {
     if (str == NULL)
         return NULL;
     
@@ -189,7 +189,7 @@ void __kcheck(void *ptr, char *name, char *file, int line) {
         if (!healthy) {
             void *addr = ptr - 0x60; // ample room to detet underflow/overflow
             int size = 0x60 + sizeof(memory_block_t) + 0x60;
-            log_debug_hex(addr, size, (uint32_t)addr);
+            log_debug_hex(addr, size, (u32)addr);
             kernel_heap_dump();
         }
     }
@@ -253,16 +253,16 @@ void kfree(void *ptr) {
 }
 
 // returns the amount of memory the heap is managing
-uint32_t kernel_heap_total_size() {
+u32 kernel_heap_total_size() {
     return (kernel_heap.end_address - kernel_heap.start_address);
 }
 
 // returns the remaining memory size that can be allocated
-uint32_t kernel_heap_free_size() {
+u32 kernel_heap_free_size() {
     return kernel_heap.available_memory;
 }
 
-uint32_t kernel_heap_block_size() {
+u32 kernel_heap_block_size() {
     return sizeof(memory_block_t);
 }
 
@@ -270,10 +270,10 @@ void kernel_heap_dump() {
     memory_block_t *block = kernel_heap.list_head;
     log_debug("  Pointer      Size Type Magic   Prev     Next     Alloc file:line - size explanation");
     //         "  0x000000 00000000 Used XXX XXX 0xXXXXXX 0xXXXXXX
-    uint32_t free_mem = 0;
-    uint32_t used_mem = 0;
-    uint32_t free_blocks = 0;
-    uint32_t used_blocks = 0;
+    u32 free_mem = 0;
+    u32 used_mem = 0;
+    u32 free_blocks = 0;
+    u32 used_blocks = 0;
     int n = 0;
 
     while (block != NULL) {
@@ -286,7 +286,7 @@ void kernel_heap_dump() {
         }
         #if DEBUG_HEAP_OPS
             log_debug("  0x%x %8u %s %x %x 0x%x 0x%x %s:%d - %s",
-                (uint32_t)block + sizeof(memory_block_t), block->size,
+                (u32)block + sizeof(memory_block_t), block->size,
                 block->used ? "Used" : "Free",
                 block->magic1, block->magic2,
                 block->prev, block->next,
@@ -295,7 +295,7 @@ void kernel_heap_dump() {
             );
         #else
             log_debug("  0x%x %8u %s %x %x 0x%x 0x%x",
-                (uint32_t)block + sizeof(memory_block_t), block->size,
+                (u32)block + sizeof(memory_block_t), block->size,
                 block->used ? "Used" : "Free",
                 block->magic1, block->magic2,
                 block->prev, block->next
@@ -313,13 +313,13 @@ void kernel_heap_dump() {
         percent_free,
         (kernel_heap.end_address - kernel_heap.start_address) / 1024
     );
-    log_debug("Total free memory  %u KB (%u blocks)", (uint32_t)free_mem, free_blocks);
-    log_debug("Total used memory  %u KB (%u blocks) - %d%% utilization", (uint32_t)used_mem, used_blocks, utilization);
+    log_debug("Total free memory  %u KB (%u blocks)", (u32)free_mem, free_blocks);
+    log_debug("Total used memory  %u KB (%u blocks) - %d%% utilization", (u32)used_mem, used_blocks, utilization);
 }
 
 
 static bool __check_block(memory_block_t *block) {
-    uint32_t max_size = (kernel_heap.end_address - kernel_heap.start_address);
+    u32 max_size = (kernel_heap.end_address - kernel_heap.start_address);
     bool healthy = true;
     void *ptr = ((void *)block) + sizeof(memory_block_t);
 

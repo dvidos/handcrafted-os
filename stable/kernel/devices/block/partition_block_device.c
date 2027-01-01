@@ -10,12 +10,12 @@ MODULE("PART_DEV", LOG_LEVEL_WARN);
 
 typedef struct {
     block_device_t *underlying;
-    uint64_t first_block;
+    u64 first_block;
     size_t num_blocks;
 } partition_priv_t;
 
 
-static error_t partition_read(block_device_t *dev, uint64_t lba, uint32_t count, void *buffer) {
+static error_t partition_read(block_device_t *dev, u64 lba, u32 count, void *buffer) {
     partition_priv_t *priv = (partition_priv_t *)dev->priv_data;
     if (lba + count > priv->num_blocks) {
         return traceable(ERR_INVALID_ARG);
@@ -23,7 +23,7 @@ static error_t partition_read(block_device_t *dev, uint64_t lba, uint32_t count,
     return priv->underlying->ops->read_sectors(priv->underlying, priv->first_block + lba, count, buffer);
 }
 
-static error_t partition_write(block_device_t *dev, uint64_t lba, uint32_t count, const void *buffer) {
+static error_t partition_write(block_device_t *dev, u64 lba, u32 count, const void *buffer) {
     partition_priv_t *priv = (partition_priv_t *)dev->priv_data;
     if (lba + count > priv->num_blocks) {
         return traceable(ERR_INVALID_ARG);
@@ -56,7 +56,7 @@ error_t create_partition_block_device(
     const char *id,
     const char *name,
     block_device_t *underlying,
-    uint64_t first_block,
+    u64 first_block,
     size_t num_blocks,
     block_device_t **result
 ) {

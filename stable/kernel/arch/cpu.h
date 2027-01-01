@@ -4,9 +4,9 @@
 #include "../include/ctypes.h"
 
 
-uint32_t cpu_get_cs_register();
-uint32_t cpu_get_ds_register();
-uint32_t cpu_get_ss_register();
+u32 cpu_get_cs_register();
+u32 cpu_get_ds_register();
+u32 cpu_get_ss_register();
 
 
 // suffix	meaning	number of bits
@@ -15,13 +15,13 @@ uint32_t cpu_get_ss_register();
 // l	longword	32
 // q	quadword	64
 
-uint8_t inb(uint16_t port);
-uint16_t inw(uint16_t port);
-uint32_t inl(uint16_t port);
+u8 inb(u16 port);
+u16 inw(u16 port);
+u32 inl(u16 port);
 
-void outb(uint16_t port, uint8_t data);
-void outw(uint16_t port, uint16_t data);
-void outl(uint16_t port, uint32_t data);
+void outb(u16 port, u8 data);
+void outw(u16 port, u16 data);
+void outl(u16 port, u32 data);
 
 void cli(void);
 void sti(void);
@@ -36,6 +36,6 @@ void disable_nmi();
 void enable_nmi();
 
 // a non-zero means CPUID is supported
-extern uint32_t get_cpuid_availability();
+extern u32 get_cpuid_availability();
 
 #endif

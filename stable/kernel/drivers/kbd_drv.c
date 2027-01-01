@@ -39,7 +39,7 @@ MODULE("KBD", LOG_LEVEL_WARN);
 
 // interesting article: https://linuxjournal.com/article/1080
 
-uint32_t flags = 0;
+u32 flags = 0;
 
 static volatile bool extended = false;
 static volatile bool left_ctrl = false;
@@ -58,11 +58,11 @@ key_event_hook_t *key_event_hook = NULL;
 void reboot();
 
 struct scancode_info {
-    uint8_t printable;               // if key by itself emits a letter - e.g. "F" or "Φ"
-    uint8_t shifted_printable;       // the possible letter if shift is down or caps lock is locked
-    uint8_t special_key;             // a special key, without modifiers, e.g. KEY_F4
-    uint8_t extended_printable;      // a printable letter if chipset reports extended set (e.g. keypad '/')
-    uint8_t extended_special_key;    // a special key if chipset reports extended set (e.g. KEY_MEDIA_PLAY)
+    u8 printable;               // if key by itself emits a letter - e.g. "F" or "Φ"
+    u8 shifted_printable;       // the possible letter if shift is down or caps lock is locked
+    u8 special_key;             // a special key, without modifiers, e.g. KEY_F4
+    u8 extended_printable;      // a printable letter if chipset reports extended set (e.g. keypad '/')
+    u8 extended_special_key;    // a special key if chipset reports extended set (e.g. KEY_MEDIA_PLAY)
 } __attribute__((packed));
 
 struct scancode_info scancode_map[] = {
@@ -186,7 +186,7 @@ static inline void on_key_event(key_event_t *event) {
 void keyboard_interrupt_handler(interrupt_frame_t* regs) {
     (void)regs;
 
-    uint8_t scancode = inb(KBD_DATA_PORT);
+    u8 scancode = inb(KBD_DATA_PORT);
     // log_debug("keyboard: received scancode 0x%02x", scancode);
     if (scancode == KBD_EXTENDED_SCANCODE_PREFIX) {
         extended = true;
@@ -256,8 +256,8 @@ void keyboard_interrupt_handler(interrupt_frame_t* regs) {
     }
 
     // prepare the event data
-    uint8_t printable = 0;
-    uint8_t special_key = 0;
+    u8 printable = 0;
+    u8 special_key = 0;
 
     if (!extended) {
         printable = shifted
@@ -336,7 +336,7 @@ void kbd_wait_get_event(key_event_t *event) {
 
 // rebooting using the 8042 keyboard controller
 void reboot() {
-    uint8_t temp;
+    u8 temp;
 
     cli();
 

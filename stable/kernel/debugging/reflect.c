@@ -38,7 +38,7 @@ const struct_desc_t *kdebug_find_type_by_magic_number(void *instance) {
     if (instance == NULL) return NULL;
 
     // the first member is supposed to be the magic number
-    uint32_t magic = *(uint32_t *)instance;
+    u32 magic = *(u32 *)instance;
 
     for (int i = 0; i < reg.count; i++) {
         if (reg.descs[i]->magic == magic)

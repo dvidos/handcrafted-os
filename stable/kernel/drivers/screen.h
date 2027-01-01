@@ -12,21 +12,21 @@ int screen_cols();
 void screen_clear();
 void screen_write(const char* data, int len);
 
-uint8_t screen_get_color();
-void screen_set_color(uint8_t color);
+u8 screen_get_color();
+void screen_set_color(u8 color);
 
-void screen_get_cursor(uint8_t *row, uint8_t *col);
-void screen_set_cursor(uint8_t row, uint8_t col);
+void screen_get_cursor(u8 *row, u8 *col);
+void screen_set_cursor(u8 row, u8 col);
 
 void screen_show_cursor();
 void screen_hide_cursor();
 
 
 // for ttys to manipulate screen
-void screen_draw_char_at(char c, uint8_t color, uint8_t col, uint8_t row);
-void screen_draw_str_at(const char *str, uint8_t color, uint8_t col, uint8_t row);
-void screen_draw_full_row(char c, uint8_t color, uint8_t row);
-void screen_copy_buffer_to_screen(char *buffer, int length, uint8_t col, uint8_t row);
+void screen_draw_char_at(char c, u8 color, u8 col, u8 row);
+void screen_draw_str_at(const char *str, u8 color, u8 col, u8 row);
+void screen_draw_full_row(char c, u8 color, u8 row);
+void screen_copy_buffer_to_screen(char *buffer, int length, u8 col, u8 row);
 
 // print to screen
 void printk(char *format, ...); 

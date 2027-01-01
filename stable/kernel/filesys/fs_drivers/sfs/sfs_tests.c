@@ -47,9 +47,9 @@ typedef struct {
     size_t block_count;  // Total number of blocks
 } mock_block_device_t;
 
-static error_t mock_dev_read(struct block_device *bdev, uint64_t lba, size_t n_lbas, void *buf);
-static error_t mock_dev_write(struct block_device *bdev, uint64_t lba, size_t n_lbas, const void *buf);
-static error_t mock_dev_ioctl(struct block_device *bdev, uint32_t cmd, long arg);
+static error_t mock_dev_read(struct block_device *bdev, u64 lba, size_t n_lbas, void *buf);
+static error_t mock_dev_write(struct block_device *bdev, u64 lba, size_t n_lbas, const void *buf);
+static error_t mock_dev_ioctl(struct block_device *bdev, u32 cmd, long arg);
 
 static const struct block_device_ops mock_dev_ops = {
     .read_sectors = mock_dev_read,
@@ -84,7 +84,7 @@ static void destroy_mock_device(mock_block_device_t *mock_bdev) {
     kfree(mock_bdev);
 }
 
-static error_t mock_dev_read(struct block_device *bdev, uint64_t lba, size_t n_lbas, void *buf) {
+static error_t mock_dev_read(struct block_device *bdev, u64 lba, size_t n_lbas, void *buf) {
     mock_block_device_t *mock_bdev = container_of(bdev, mock_block_device_t, base);
     size_t offset = lba * mock_bdev->block_size;
     size_t bytes_to_read = n_lbas * mock_bdev->block_size;
@@ -100,7 +100,7 @@ static error_t mock_dev_read(struct block_device *bdev, uint64_t lba, size_t n_l
     return OK;
 }
 
-static error_t mock_dev_write(struct block_device *bdev, uint64_t lba, size_t n_lbas, const void *buf) {
+static error_t mock_dev_write(struct block_device *bdev, u64 lba, size_t n_lbas, const void *buf) {
     mock_block_device_t *mock_bdev = container_of(bdev, mock_block_device_t, base);
     size_t offset = lba * mock_bdev->block_size;
     size_t bytes_to_write = n_lbas * mock_bdev->block_size;
@@ -405,7 +405,7 @@ static void test_sfs_seek_and_offsets() {
     assert(err == OK);
     assert(file != NULL);
     assert(file->offset == 0);
-    assert(file->size == (uint64_t)(seek_target_sparse + sparse_len)); // File size is 32
+    assert(file->size == (u64)(seek_target_sparse + sparse_len)); // File size is 32
 
     memset(read_buffer, 0xFF, sizeof(read_buffer)); // Fill with non-zero to detect actual zeros
     ssize_t bytes_read = vfs_read(file, read_buffer, file->size); // Read exactly file->size
@@ -431,7 +431,7 @@ static void test_sfs_seek_and_offsets() {
     off_t neg_seek_amount = 5;
     seek_pos = vfs_seek(file, -neg_seek_amount, SEEK_END);
     assert(seek_pos == (off_t)(file->size - neg_seek_amount));
-    assert(file->offset == (uint64_t)(file->size - neg_seek_amount));
+    assert(file->offset == (u64)(file->size - neg_seek_amount));
 
     // Test seeking very negative from END (should clamp to 0)
     // Create a scenario where offset becomes negative
@@ -1077,7 +1077,7 @@ static void test_sfs_chmod_file() {
     assert(err == OK);
     
     // Change permissions to read-only for owner (0400)
-    uint32_t new_mode = S_IRUSR; // Read by owner
+    u32 new_mode = S_IRUSR; // Read by owner
     err = vfs_chmod(ctx, TEST_FILENAME, new_mode);
     assert(err == OK);
 
@@ -1329,7 +1329,7 @@ static void cleanup_sfs_mount_data(sfs_mount_data *md) {
     kfree(md);
 }
 
-static void mock_range_block(sfs_mount_data *md, block_no_t block_no, uint32_t range0_first, uint32_t range0_count, uint32_t range1_first, uint32_t range1_count) {
+static void mock_range_block(sfs_mount_data *md, block_no_t block_no, u32 range0_first, u32 range0_count, u32 range1_first, u32 range1_count) {
     error_t err;
     
     err = sfs_cached_fill(md, block_no, 0);
@@ -1345,7 +1345,7 @@ static void mock_range_block(sfs_mount_data *md, block_no_t block_no, uint32_t r
     assert(err == 0);
 }
 
-static void mock_range_block_full(sfs_mount_data *md, block_no_t block_no, uint32_t first_range_block_no) {
+static void mock_range_block_full(sfs_mount_data *md, block_no_t block_no, u32 first_range_block_no) {
     error_t err;
 
     block_range *range_arr = (block_range *)kmalloc(TEST_FS_BLOCK_SIZE);
@@ -1388,7 +1388,7 @@ static void log_range_block(sfs_mount_data *md, block_no_t block_no) {
     );
 }
 
-static uint32_t get_range_block_value(sfs_mount_data *md, block_no_t block_no, int range_no, bool is_count) {
+static u32 get_range_block_value(sfs_mount_data *md, block_no_t block_no, int range_no, bool is_count) {
     block_range range;
     error_t err = sfs_cached_read(md, block_no, range_no * sizeof(block_range), &range, sizeof(range));
     assert(err == 0);
@@ -1474,7 +1474,7 @@ void sfs_bottom_up_prove_block_allocate_release_works(mock_block_device_t *mdev)
     sfs_mount_data *md = create_sfs_mount_data(&mdev->base);
     bitmap_t *bmp = md->block_bitmap;
     error_t err;
-    uint64_t block_no;
+    u64 block_no;
 
     // if preferred is available, it is returned
     err = sfs_allocate_new_block(md, 24, &block_no);

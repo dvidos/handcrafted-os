@@ -111,7 +111,7 @@ static void vt100_handle_csi_sequence(vt100_t *vt, char final_char) {
             if (vt->int_param_count == 0) { // Default: reset all attributes
                 vt->vcons->ops->set_text_attr(vt->vcons, vt->default_attr);
             } else {
-                uint8_t current_attr;
+                u8 current_attr;
                 vt->vcons->ops->get_text_attr(vt->vcons, &current_attr);
 
                 for (int i = 0; i < vt->int_param_count; i++) {

@@ -7,7 +7,7 @@ typedef struct kernel_memory_map {
     // this area to be identity mapped, no allocations for user procs
     phys_addr_t reserved_start;
     phys_addr_t reserved_end;
-    uint64_t machine_max_memory_address;
+    u64 machine_max_memory_address;
 
     // to be used for kernel mapping
     virt_addr_t kernel_page_dir;

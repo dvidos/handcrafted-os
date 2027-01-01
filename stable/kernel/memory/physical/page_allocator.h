@@ -27,9 +27,9 @@ struct page_allocator {
     void *private_data;
 };
 
-size_t page_allocator_workspace_needed(uint64_t highest_memory_address);
+size_t page_allocator_workspace_needed(u64 highest_memory_address);
 page_allocator_t *create_page_allocator(
-    uint64_t highest_memory_address, // how much memory do we have? supporting up to 4GB
+    u64 highest_memory_address, // how much memory do we have? supporting up to 4GB
     mem_t allocator_workspace,       // inside kernel, predefined 2MB for counters, later identity mapped
     mem_list_t available_regions,   // from BIOS discovery
     mem_list_t reserved_regions     // kernel, etc

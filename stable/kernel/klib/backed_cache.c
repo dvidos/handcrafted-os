@@ -13,7 +13,7 @@ MODULE("BCACHE", LOG_LEVEL_DEBUG);
 
 
 
-static inline uint32_t next_pow2(uint32_t x) {
+static inline u32 next_pow2(u32 x) {
     x--;
     x |= x >> 1;
     x |= x >> 2;
@@ -23,9 +23,9 @@ static inline uint32_t next_pow2(uint32_t x) {
     return x + 1;
 }
 
-static int murmur_hash3(uint64_t key, int hash_slots) {
+static int murmur_hash3(u64 key, int hash_slots) {
     // good mixing of bits, even for low entropy
-    uint64_t k = key;
+    u64 k = key;
     k ^= k >> 33;
     k *= 0xff51afd7ed558ccdULL;
     k ^= k >> 33;
@@ -34,7 +34,7 @@ static int murmur_hash3(uint64_t key, int hash_slots) {
     return k % hash_slots;
 }
 
-static backed_cache_node *find_node_in_hashtable(backed_cache_t *cache, int hash_index, uint64_t key) {
+static backed_cache_node *find_node_in_hashtable(backed_cache_t *cache, int hash_index, u64 key) {
     log_trace("backed_cache.find_node_in_hashtable(cache=%p, idx=%d, key=%llu)", cache, hash_index, key);
     backed_cache_node *node = cache->hashtable_ptrs[hash_index];
     while (node != NULL) {
@@ -117,7 +117,7 @@ static error_t save_node(backed_cache_t *cache, backed_cache_node *node) {
     return OK;
 }
 
-static error_t load_key_into_node(backed_cache_t *cache, uint64_t key, backed_cache_node *node) {
+static error_t load_key_into_node(backed_cache_t *cache, u64 key, backed_cache_node *node) {
     log_trace("backed_cache.load_key_into_node(key=%llu, node=%p, node->data=%p)", key, node, node->data_ptr);
     node->key = key;
     if (cache->backend.load == NULL) {
@@ -152,7 +152,7 @@ static void make_node_unused_again(backed_cache_t *cache, backed_cache_node *nod
     remove_node_from_hashtable(cache, murmur_hash3(node->key, cache->hashtable_capacity), node);
 }
 
-static error_t ensure_node_in_cache(backed_cache_t *cache, uint64_t key, backed_cache_node **out_ptr) {
+static error_t ensure_node_in_cache(backed_cache_t *cache, u64 key, backed_cache_node **out_ptr) {
     log_trace("backed_cache.ensure_node_in_cache(cache=%p, key=%llu)", cache, key);
     error_t err;
     int hash_index = murmur_hash3(key, cache->hashtable_capacity);
@@ -194,7 +194,7 @@ static error_t ensure_node_in_cache(backed_cache_t *cache, uint64_t key, backed_
 
 // --------------------------------------------------------------------------
 
-static error_t backed_cache_get(backed_cache_t *cache, uint64_t key, void **out_ptr) {
+static error_t backed_cache_get(backed_cache_t *cache, u64 key, void **out_ptr) {
     log_trace("backed_cache.get(cache=%p, key=%llu)", cache, key);
     mutex_acquire(&cache->lock);
 
@@ -207,7 +207,7 @@ static error_t backed_cache_get(backed_cache_t *cache, uint64_t key, void **out_
     return OK;
 }
 
-static error_t backed_cache_lock(backed_cache_t *cache, uint64_t key) {
+static error_t backed_cache_lock(backed_cache_t *cache, u64 key) {
     log_trace("backed_cache.lock(cache=%p, key=%llu)", cache, key);
     mutex_acquire(&cache->lock);
 
@@ -221,7 +221,7 @@ static error_t backed_cache_lock(backed_cache_t *cache, uint64_t key) {
     return OK;
 }
 
-static error_t backed_cache_unlock(backed_cache_t *cache, uint64_t key) {
+static error_t backed_cache_unlock(backed_cache_t *cache, u64 key) {
     log_trace("backed_cache.unlock(cache=%p, key=%llu)", cache, key);
 
     int hash_index = murmur_hash3(key, cache->hashtable_capacity);
@@ -240,7 +240,7 @@ static error_t backed_cache_unlock(backed_cache_t *cache, uint64_t key) {
     return OK;
 }
 
-static bool backed_cache_is_locked(backed_cache_t *cache, uint64_t key) {
+static bool backed_cache_is_locked(backed_cache_t *cache, u64 key) {
     log_trace("backed_cache.is_locked(cache=%p, key=%llu)", cache, key);
 
     int hash_index = murmur_hash3(key, cache->hashtable_capacity);
@@ -248,7 +248,7 @@ static bool backed_cache_is_locked(backed_cache_t *cache, uint64_t key) {
     return (node != NULL && node->ref_count > 0);
 }
 
-static error_t backed_cache_mark_dirty(backed_cache_t *cache, uint64_t key) {
+static error_t backed_cache_mark_dirty(backed_cache_t *cache, u64 key) {
     log_trace("backed_cache.mark_dirty(cache=%p, key=%llu)", cache, key);
     
     int hash_index = murmur_hash3(key, cache->hashtable_capacity);
@@ -267,7 +267,7 @@ static error_t backed_cache_mark_dirty(backed_cache_t *cache, uint64_t key) {
     return OK;
 }
 
-static bool backed_cache_is_dirty(backed_cache_t *cache, uint64_t key) {
+static bool backed_cache_is_dirty(backed_cache_t *cache, u64 key) {
     log_trace("backed_cache.is_dirty(cache=%p, key=%llu)", cache, key);
 
     int hash_index = murmur_hash3(key, cache->hashtable_capacity);
@@ -275,7 +275,7 @@ static bool backed_cache_is_dirty(backed_cache_t *cache, uint64_t key) {
     return (node != NULL && node->is_dirty);
 }
 
-static error_t backed_cache_read(backed_cache_t *cache, uint64_t key, void *buffer) {
+static error_t backed_cache_read(backed_cache_t *cache, u64 key, void *buffer) {
     log_trace("backed_cache.read(cache=%p, key=%llu)", cache, key);
     mutex_acquire(&cache->lock);
 
@@ -288,7 +288,7 @@ static error_t backed_cache_read(backed_cache_t *cache, uint64_t key, void *buff
     return OK;
 }
 
-static error_t backed_cache_write(backed_cache_t *cache, uint64_t key, const void *buffer) {
+static error_t backed_cache_write(backed_cache_t *cache, u64 key, const void *buffer) {
     log_trace("backed_cache.write(cache=%p, key=%llu)", cache, key);
     mutex_acquire(&cache->lock);
 
@@ -305,7 +305,7 @@ static error_t backed_cache_write(backed_cache_t *cache, uint64_t key, const voi
     return OK;
 }
 
-static error_t backed_cache_fill(backed_cache_t *cache, uint64_t key, char value) {
+static error_t backed_cache_fill(backed_cache_t *cache, u64 key, char value) {
     log_trace("backed_cache.fill(cache=%p, key=%llu)", cache, key);
     mutex_acquire(&cache->lock);
 
@@ -322,7 +322,7 @@ static error_t backed_cache_fill(backed_cache_t *cache, uint64_t key, char value
     return OK;
 }
 
-static error_t backed_cache_read_part(backed_cache_t *cache, uint64_t key, size_t offset, void *part_buffer, size_t part_len) {
+static error_t backed_cache_read_part(backed_cache_t *cache, u64 key, size_t offset, void *part_buffer, size_t part_len) {
     log_trace("backed_cache.read_part(cache=%p, key=%llu, offset=%d, buffer=%p, size=%d)", cache, key, offset, part_buffer, part_len);
     mutex_acquire(&cache->lock);
 
@@ -337,7 +337,7 @@ static error_t backed_cache_read_part(backed_cache_t *cache, uint64_t key, size_
     return OK;
 }
 
-static error_t backed_cache_write_part(backed_cache_t *cache, uint64_t key, size_t offset, const void *part_buffer, size_t part_len) {
+static error_t backed_cache_write_part(backed_cache_t *cache, u64 key, size_t offset, const void *part_buffer, size_t part_len) {
     log_trace("backed_cache.write_part(cache=%p, key=%llu, offset=%d, buffer=%p, size=%d)", cache, key, offset, part_buffer, part_len);
     mutex_acquire(&cache->lock);
 
@@ -356,7 +356,7 @@ static error_t backed_cache_write_part(backed_cache_t *cache, uint64_t key, size
     return OK;
 }
 
-static error_t backed_cache_fill_part(backed_cache_t *cache, uint64_t key, size_t offset, char value, size_t part_len) {
+static error_t backed_cache_fill_part(backed_cache_t *cache, u64 key, size_t offset, char value, size_t part_len) {
     log_trace("backed_cache.fill_part(cache=%p, key=%llu, offset=%d, val=0x%02x, size=%d)", cache, key, offset, value, part_len);
     mutex_acquire(&cache->lock);
 
@@ -375,7 +375,7 @@ static error_t backed_cache_fill_part(backed_cache_t *cache, uint64_t key, size_
     return OK;
 }
 
-static error_t backed_cache_invalidate(backed_cache_t *cache, uint64_t key) {
+static error_t backed_cache_invalidate(backed_cache_t *cache, u64 key) {
     log_trace("backed_cache.invalidate(cache=%p, key=%llu)", cache, key);
     mutex_acquire(&cache->lock);
 
@@ -390,7 +390,7 @@ static error_t backed_cache_invalidate(backed_cache_t *cache, uint64_t key) {
     return OK;
 }
 
-static error_t backed_cache_flush(backed_cache_t *cache, uint64_t key) {
+static error_t backed_cache_flush(backed_cache_t *cache, u64 key) {
     log_trace("backed_cache.flush(cache=%p, key=%llu)", cache, key);
     if (cache->backend.write == NULL)
         return traceable(ERR_NOT_SUPPORTED);

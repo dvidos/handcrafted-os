@@ -49,7 +49,7 @@ struct sfs_mount_data {
     backed_cache_t *inode_cache;
 
     // generic block sized buffer for I/O
-    uint8_t *generic_block_buffer;
+    u8 *generic_block_buffer;
 };
 
 
@@ -57,19 +57,19 @@ static inline bool is_name_reserved(const char *name) { return (strcmp(name, "."
 
 
 // sfs_block.c -- block low level operations
-error_t sfs_block_read_from_device(sfs_mount_data *fs_data, uint64_t block_no, void *buffer);
-error_t sfs_block_write_to_device(sfs_mount_data *fs_data, uint64_t block_no, const void *buffer);
-error_t sfs_block_cache_backend_load(uint64_t key, void *obj_data, void *context);
-error_t sfs_block_cache_backend_write(uint64_t key, void *obj_data, void *context);
-error_t sfs_cached_read(sfs_mount_data *fs_data, uint64_t block_no, size_t block_offset, void *buffer, size_t buffer_size);
-error_t sfs_cached_write(sfs_mount_data *fs_data, uint64_t block_no, size_t block_offset, const void *buffer, size_t buffer_size);
-error_t sfs_cached_fill(sfs_mount_data *md, uint64_t block_no, char value);
+error_t sfs_block_read_from_device(sfs_mount_data *fs_data, u64 block_no, void *buffer);
+error_t sfs_block_write_to_device(sfs_mount_data *fs_data, u64 block_no, const void *buffer);
+error_t sfs_block_cache_backend_load(u64 key, void *obj_data, void *context);
+error_t sfs_block_cache_backend_write(u64 key, void *obj_data, void *context);
+error_t sfs_cached_read(sfs_mount_data *fs_data, u64 block_no, size_t block_offset, void *buffer, size_t buffer_size);
+error_t sfs_cached_write(sfs_mount_data *fs_data, u64 block_no, size_t block_offset, const void *buffer, size_t buffer_size);
+error_t sfs_cached_fill(sfs_mount_data *md, u64 block_no, char value);
 
 // sfs_inode2.c -- inode low level operations
 error_t sfs_inode2_read_from_device(sfs_mount_data *mt, inode_no_t num, stored_inode *inode);
 error_t sfs_inode2_write_to_device(sfs_mount_data *mt, inode_no_t num, stored_inode *inode);
-error_t sfs_inode_cache_backend_load(uint64_t key, void *obj_data, void *context);
-error_t sfs_inode_cache_backend_write(uint64_t key, void *obj_data, void *context);
+error_t sfs_inode_cache_backend_load(u64 key, void *obj_data, void *context);
+error_t sfs_inode_cache_backend_write(u64 key, void *obj_data, void *context);
 error_t sfs_load_inode2(sfs_mount_data *mt, inode_no_t num, stored_inode *inode);
 error_t sfs_save_inode2(sfs_mount_data *mt, inode_no_t num, stored_inode *inode);
 error_t sfs_allocate_inode2(sfs_mount_data *mt, inode_no_t *new_inode_num);
@@ -77,19 +77,19 @@ error_t sfs_release_inode2(sfs_mount_data *mt, inode_no_t num);
 
 // sfs_block_range.c
 bool      sfs_block_range_is_empty(block_range range);
-uint32_t  sfs_block_range_get_last_block_no(block_range range);
-uint32_t  sfs_block_range_get_next_block_no(block_range range);
+u32  sfs_block_range_get_last_block_no(block_range range);
+u32  sfs_block_range_get_next_block_no(block_range range);
 int       sfs_block_range_get_last_non_empty_index(block_range *arr, int num_items);
 bool      sfs_block_range_arr_is_empty(block_range *arr, int num_items);
-uint32_t  sfs_block_range_arr_get_last_block_no(block_range *arr, int num_items);
-uint32_t  sfs_block_range_arr_get_next_block_no(block_range *arr, int num_items);
+u32  sfs_block_range_arr_get_last_block_no(block_range *arr, int num_items);
+u32  sfs_block_range_arr_get_next_block_no(block_range *arr, int num_items);
 
 
 // sfs_block_lifecycle.c
-error_t sfs_allocate_new_block(sfs_mount_data *md, uint64_t preferred_block, uint64_t *block_no);
+error_t sfs_allocate_new_block(sfs_mount_data *md, u64 preferred_block, u64 *block_no);
 
 // sfs_block_releasing
-void sfs_release_block(sfs_mount_data *md, uint64_t block_no);
+void sfs_release_block(sfs_mount_data *md, u64 block_no);
 void sfs_release_block_range(sfs_mount_data *md, block_range range);
 void sfs_release_block_range_array(sfs_mount_data *md, block_range *arr, size_t arr_items);
 
@@ -100,7 +100,7 @@ error_t sfs_expand_dbl_indirect_block(sfs_mount_data *md, block_no_t dbl_indirec
 
 
 // sfs_block_resolving
-error_t sfs_node_resolve_data_block(sfs_mount_data *mt, stored_inode *sin, uint32_t block_index, block_no_t *block_no);
+error_t sfs_node_resolve_data_block(sfs_mount_data *mt, stored_inode *sin, u32 block_index, block_no_t *block_no);
 
 // sfs_inode_ops.c
 error_t sfs_node_release_all_data_blocks(sfs_mount_data *md, stored_inode *sin);
@@ -110,8 +110,8 @@ error_t sfs_node_expand_data_blocks(sfs_mount_data *md, stored_inode *sin);
 
 
 // sfs_file_read_write.c (all cached operations)
-ssize_t sfs_read_file_data(sfs_mount_data *mt, stored_inode *ind, uint64_t file_pos, void *data, size_t length);
-ssize_t sfs_write_file_data(sfs_mount_data *mt, stored_inode *ind, uint64_t file_pos, const void *data, size_t length);
+ssize_t sfs_read_file_data(sfs_mount_data *mt, stored_inode *ind, u64 file_pos, void *data, size_t length);
+ssize_t sfs_write_file_data(sfs_mount_data *mt, stored_inode *ind, u64 file_pos, const void *data, size_t length);
 // also:
 error_t sfs_load_direntry(sfs_mount_data *mt, stored_inode *dir_inode, size_t entry_no, stored_dir_entry *entry);
 error_t sfs_save_direntry(sfs_mount_data *mt, stored_inode *dir_inode, size_t entry_no, stored_dir_entry *entry);

@@ -18,7 +18,7 @@ static inode_t _inode_empty() {
     };
 }
 
-static inode_t _inode_create(superblock_t *sb, uint64_t inode_no, bool is_dir, bool is_file, uint32_t file_size) {
+static inode_t _inode_create(superblock_t *sb, u64 inode_no, bool is_dir, bool is_file, u32 file_size) {
     inode_t n;
 
     n.sb        = sb;

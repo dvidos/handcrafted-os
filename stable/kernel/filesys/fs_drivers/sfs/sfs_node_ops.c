@@ -85,7 +85,7 @@ static error_t _release_dbl_indirect_and_indirect_blocks(sfs_mount_data *md, blo
             break;
 
         block_no_t indirect_block_no = range->first_block_no;
-        uint32_t count = range->blocks_count;
+        u32 count = range->blocks_count;
         while (count-- > 0) {
             _release_indirect_and_data_blocks(md, indirect_block_no);
             indirect_block_no++;

@@ -52,7 +52,7 @@ static error_t find_virtual_address_for_mapping(process_t *proc, size_t page_cou
 // -----------------------------------------------------------------------
 
 
-error_t proc_shm_create(process_t *proc, size_t bytes, uint32_t flags, shm_id_t *out_id) {
+error_t proc_shm_create(process_t *proc, size_t bytes, u32 flags, shm_id_t *out_id) {
     ASSERT(proc != NULL);
 
     if (bytes == 0 || out_id == NULL)
@@ -62,7 +62,7 @@ error_t proc_shm_create(process_t *proc, size_t bytes, uint32_t flags, shm_id_t 
     return proc_deps.shared_mem->create(proc_deps.shared_mem, page_count, flags, proc->pid, out_id);
 }
 
-error_t proc_shm_map(process_t *proc, shm_id_t id, uint32_t flags, virt_addr_t *out_addr) {
+error_t proc_shm_map(process_t *proc, shm_id_t id, u32 flags, virt_addr_t *out_addr) {
     ASSERT(proc != NULL);
     error_t err;
 
@@ -95,7 +95,7 @@ error_t proc_shm_map(process_t *proc, shm_id_t id, uint32_t flags, virt_addr_t *
     err = proc_deps.shared_mem->get_phpages(proc_deps.shared_mem, id, &first_page, &page_count);
     if (err) return err;
 
-    uint32_t vm_bits = VM_BIT_USER | ((flags & SHM_FLAGS_WRITABLE) ? VM_BIT_RW : 0);
+    u32 vm_bits = VM_BIT_USER | ((flags & SHM_FLAGS_WRITABLE) ? VM_BIT_RW : 0);
     err = proc_deps.memory_mapper->map_pages(proc_deps.memory_mapper, proc->memory.page_dir, vaddr, first_page, page_count, vm_bits);
     if (err) {
         proc_deps.shared_mem->release(proc_deps.shared_mem, id);
@@ -182,8 +182,8 @@ error_t proc_map_framebuffer(process_t *proc, framebuffer_info_t *out_info, void
             return ERR_ALREADY_EXISTS;
     }
 
-    uint32_t fb_size_bytes = proc_deps.framebuffer_info.height * proc_deps.framebuffer_info.pitch * (proc_deps.framebuffer_info.bpp / 8);
-    uint32_t fb_pages = round_up_4k(fb_size_bytes) / PAGE_SIZE;
+    u32 fb_size_bytes = proc_deps.framebuffer_info.height * proc_deps.framebuffer_info.pitch * (proc_deps.framebuffer_info.bpp / 8);
+    u32 fb_pages = round_up_4k(fb_size_bytes) / PAGE_SIZE;
     
     virt_addr_t fb_vaddr;
     err = find_virtual_address_for_mapping(proc, fb_pages, &fb_vaddr);

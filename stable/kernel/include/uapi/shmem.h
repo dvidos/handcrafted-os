@@ -7,10 +7,10 @@ enum shm_flags {
 };
 
 typedef struct shm_seg_info {
-    uint32_t id;
-    uint32_t owner_pid;
-    uint32_t page_count;
-    uint32_t flags;
-    uint32_t ref_count;
+    u32 id;
+    u32 owner_pid;
+    u32 page_count;
+    u32 flags;
+    u32 ref_count;
     int owner_destroyed;
 } shm_seg_info_t;

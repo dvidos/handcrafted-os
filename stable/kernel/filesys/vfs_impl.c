@@ -657,7 +657,7 @@ error_t vfs_permission(vfs_context_t *ctx, inode_t *n, int mode) {
     }
 
     // Determine which set of permissions to check (owner, group, or other) and build the required mask.
-    uint32_t check_mask = 0;
+    u32 check_mask = 0;
     if (ctx->uid == stat_info.st_uid) {
         if (mode & R_OK) check_mask |= S_IRUSR;
         if (mode & W_OK) check_mask |= S_IWUSR;
@@ -681,7 +681,7 @@ error_t vfs_permission(vfs_context_t *ctx, inode_t *n, int mode) {
 }
 
 
-error_t vfs_chmod(vfs_context_t *ctx, const char *path, uint32_t mode) {
+error_t vfs_chmod(vfs_context_t *ctx, const char *path, u32 mode) {
     log_trace("vfs_chmod(path='%s', mode=%o)", path, mode);
     ASSERT(ctx != NULL);
     ASSERT(path != NULL);
@@ -709,7 +709,7 @@ error_t vfs_chmod(vfs_context_t *ctx, const char *path, uint32_t mode) {
     return n.sb->driver->chmod(&n, mode);
 }
 
-error_t vfs_fchmod(vfs_context_t *ctx, open_file_t *file, uint32_t mode) {
+error_t vfs_fchmod(vfs_context_t *ctx, open_file_t *file, u32 mode) {
     log_trace("vfs_fchmod(ctx=%p, file=%ld, mode=%o)", ctx, file->inode.inode_num, mode);
     ASSERT(ctx != NULL);
     ASSERT(file != NULL);
@@ -911,7 +911,7 @@ error_t vfs_rmdir(vfs_context_t *ctx, const char *path) {
     return OK;
 }
 
-error_t vfs_ioctl(open_file_t *file, uint32_t cmd, long arg) {
+error_t vfs_ioctl(open_file_t *file, u32 cmd, long arg) {
     log_trace("vfs_ioctl(file=%ld)", file->inode.inode_num);
     ASSERT(file != NULL);
     ASSERT(file->sb != NULL);

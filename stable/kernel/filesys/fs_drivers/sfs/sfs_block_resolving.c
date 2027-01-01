@@ -48,7 +48,7 @@ static inline error_t _find_block_index_in_double_indirect_block(sfs_mount_data 
             break;
 
         block_no_t indirect_block_no = range.first_block_no;
-        uint32_t count = range.blocks_count;
+        u32 count = range.blocks_count;
         while (count-- > 0) {
             err = _find_block_index_in_indirect_block(md, indirect_block_no, found, block_index, data_block_no);
             if (err) return traceable(err);

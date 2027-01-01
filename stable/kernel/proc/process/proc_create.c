@@ -360,7 +360,7 @@ static error_t clone_elf_regions(process_t *child, process_t *parent) {
 // in exec(), we need to prepare the future process user stack, 
 // with env and arg before we destroy the old process heap.
 // since pointers are absolute, we need to prepare them for their final virtual addresses
-static error_t capture_argv_envp(char **argv, char **envp, uint32_t future_stack_top, char **page_buffer, uint32_t *future_esp) {
+static error_t capture_argv_envp(char **argv, char **envp, u32 future_stack_top, char **page_buffer, u32 *future_esp) {
     log_trace("capture_argv_envp()");
 
     int strings_size = 0;
@@ -374,7 +374,7 @@ static error_t capture_argv_envp(char **argv, char **envp, uint32_t future_stack
         strings_size += strlen(envp[i]) + 1;
         envc++;
     }
-    uint32_t stack_used = round_up((4 + argc + 1 + envc + 1) * sizeof(uint32_t) + strings_size, 16);
+    u32 stack_used = round_up((4 + argc + 1 + envc + 1) * sizeof(u32) + strings_size, 16);
     if (stack_used > PAGE_SIZE) {
         log_error("cannot fit args and environment strings in a single page (argc=%d, envc=%d, strings_size=%d)", argc, envc, strings_size);
         return ERR_OVERFLOWN;
@@ -382,24 +382,24 @@ static error_t capture_argv_envp(char **argv, char **envp, uint32_t future_stack
 
     char *buff = kmalloc(PAGE_SIZE);
     memset(buff, 0, PAGE_SIZE);
-    uint32_t *stack = (uint32_t *)(buff + PAGE_SIZE - stack_used);
-    char *strings_ptr = ((char *)stack) + ((4 + argc + 1 + envc + 1)) * sizeof(uint32_t);
+    u32 *stack = (u32 *)(buff + PAGE_SIZE - stack_used);
+    char *strings_ptr = ((char *)stack) + ((4 + argc + 1 + envc + 1)) * sizeof(u32);
     int si = 0;
 
     stack[si++] = 0; // return address, but _start() will never return anywhere
     stack[si++] = argc; 
-    stack[si++] = future_stack_top - stack_used +  4             * sizeof(uint32_t); // argv pointer table address
-    stack[si++] = future_stack_top - stack_used + (4 + argc + 1) * sizeof(uint32_t); // envp pointer table address
+    stack[si++] = future_stack_top - stack_used +  4             * sizeof(u32); // argv pointer table address
+    stack[si++] = future_stack_top - stack_used + (4 + argc + 1) * sizeof(u32); // envp pointer table address
 
     // write both, the actual string table and the pointers to them, at the same time
     for (int i = 0; argv != NULL && argv[i] != NULL; i++) {
-        stack[si++] = future_stack_top - stack_used + ((uint32_t)strings_ptr - (uint32_t)stack);
+        stack[si++] = future_stack_top - stack_used + ((u32)strings_ptr - (u32)stack);
         strcpy(strings_ptr, argv[i]);
         strings_ptr += strlen(argv[i]) + 1;
     }
     stack[si++] = 0; // final null pointer for argv
     for (int i = 0; envp != NULL && envp[i] != NULL; i++) {
-        stack[si++] = future_stack_top - stack_used + ((uint32_t)strings_ptr - (uint32_t)stack);
+        stack[si++] = future_stack_top - stack_used + ((u32)strings_ptr - (u32)stack);
         strcpy(strings_ptr, envp[i]);
         strings_ptr += strlen(envp[i]) + 1;
     }
@@ -415,7 +415,7 @@ static error_t capture_argv_envp(char **argv, char **envp, uint32_t future_stack
 
 // ----------------------------------------------------------------
 
-static error_t create_kernel_stack(process_t *proc, uint32_t user_entry_point, uint32_t user_stack_pointer, interrupt_frame_t *possible_parent_frame) {  // creates minimal ring0 stack to start a user process
+static error_t create_kernel_stack(process_t *proc, u32 user_entry_point, u32 user_stack_pointer, interrupt_frame_t *possible_parent_frame) {  // creates minimal ring0 stack to start a user process
     log_trace("create_kernel_stack(proc=%p, user_entry=%p, user_esp=%p, possible_parent_frame=%p)", proc, user_entry_point, user_stack_pointer, possible_parent_frame);
 
     proc->memory.ring0_stack.size = 4096;
@@ -423,18 +423,18 @@ static error_t create_kernel_stack(process_t *proc, uint32_t user_entry_point, u
     if (proc->memory.ring0_stack.address == 0)
         return ERR_NO_MEMORY;
 
-    uint32_t ksp = proc->memory.ring0_stack.address + proc->memory.ring0_stack.size;
+    u32 ksp = proc->memory.ring0_stack.address + proc->memory.ring0_stack.size;
     ksp -= sizeof(interrupt_frame_t); interrupt_frame_t *iframe = (interrupt_frame_t *)ksp;
-    ksp -= sizeof(uint32_t);          uint32_t *ret_address = (uint32_t *)ksp;
+    ksp -= sizeof(u32);          u32 *ret_address = (u32 *)ksp;
     ksp -= sizeof(c_frame_t);         c_frame_t *cframe = (c_frame_t *)ksp;
 
-    proc->memory.ring0_esp = (uint32_t)cframe;
+    proc->memory.ring0_esp = (u32)cframe;
     proc->memory.ring0_stack_top = proc->memory.ring0_stack.address + proc->memory.ring0_stack.size;
 
     if (possible_parent_frame == NULL) {
         // this is a new frame, for spawn() or exec()
-        uint32_t code_seg = proc_is_kernel_proc(proc) ? KERNEL_CODE_SEGMENT : USER_CODE_SEGMENT | RING3_RPL;
-        uint32_t data_seg = proc_is_kernel_proc(proc) ? KERNEL_DATA_SEGMENT : USER_DATA_SEGMENT | RING3_RPL;
+        u32 code_seg = proc_is_kernel_proc(proc) ? KERNEL_CODE_SEGMENT : USER_CODE_SEGMENT | RING3_RPL;
+        u32 data_seg = proc_is_kernel_proc(proc) ? KERNEL_DATA_SEGMENT : USER_DATA_SEGMENT | RING3_RPL;
 
         memset(iframe, 0, sizeof(interrupt_frame_t));
         iframe->eip      = user_entry_point;
@@ -452,10 +452,10 @@ static error_t create_kernel_stack(process_t *proc, uint32_t user_entry_point, u
         memcpy(iframe, possible_parent_frame, sizeof(interrupt_frame_t));
     }
 
-    *ret_address = (uint32_t)isr_body_exit_point; // when miminal_returning_function returns, it returns here
+    *ret_address = (u32)isr_body_exit_point; // when miminal_returning_function returns, it returns here
 
     memset(cframe, 0, sizeof(c_frame_t));
-    cframe->eip = (uint32_t)minimal_returning_function; // when switch_inside_c_function returns, it returns here
+    cframe->eip = (u32)minimal_returning_function; // when switch_inside_c_function returns, it returns here
 
     log_trace("create_kernel_stack(), done");
     return OK;
@@ -473,7 +473,7 @@ static error_t destroy_kernel_stack(process_t *proc) {
     return OK;
 }
 
-static error_t create_user_stack(process_t *proc, uint32_t stack_top, char *top_page_buffer) {
+static error_t create_user_stack(process_t *proc, u32 stack_top, char *top_page_buffer) {
     log_trace("create_user_stack(proc=%p)", proc);
 
     ASSERT(proc_is_user_proc(proc));
@@ -487,8 +487,8 @@ static error_t create_user_stack(process_t *proc, uint32_t stack_top, char *top_
     proc->memory.user_stack = reg;
 
     // transfer buffer to the physical page of the stack, not to the virtual one.
-    uint32_t stack_top_page_virt_addr = proc->memory.user_stack.address + proc->memory.user_stack.size - PAGE_SIZE;
-    uint32_t stack_top_page_phys_addr = proc_deps.memory_mapper->resolve(proc_deps.memory_mapper, proc->memory.page_dir, stack_top_page_virt_addr);
+    u32 stack_top_page_virt_addr = proc->memory.user_stack.address + proc->memory.user_stack.size - PAGE_SIZE;
+    u32 stack_top_page_phys_addr = proc_deps.memory_mapper->resolve(proc_deps.memory_mapper, proc->memory.page_dir, stack_top_page_virt_addr);
     proc_deps.phys_page->write(proc_deps.phys_page, stack_top_page_phys_addr, 0, top_page_buffer, PAGE_SIZE);
     
     kfree(top_page_buffer);
@@ -762,7 +762,7 @@ error_t process_create_for_spawn(process_t *parent, const char *file_path, char 
     err = create_user_heap(child);
     if (err) goto failed;
 
-    uint32_t user_stack_pointer;
+    u32 user_stack_pointer;
     err = capture_argv_envp(argv, envp, VIRT_ADDR_SPACE_STACK_TOP, &page_buffer, &user_stack_pointer);
     if (err) goto failed;
 
@@ -800,7 +800,7 @@ error_t process_replace_for_exec(process_t *proc, const char *file_path, char **
     if (err) goto failed;
 
     // capture arguments passed in, before destroying the heap.
-    uint32_t user_stack_pointer;
+    u32 user_stack_pointer;
     err = capture_argv_envp(argv, envp, VIRT_ADDR_SPACE_STACK_TOP, &page_buffer, &user_stack_pointer);
     if (err) goto failed;
 
@@ -867,14 +867,14 @@ error_t process_create_for_fork(process_t *parent, process_t **proc_ptr) {
     if (err) goto failed;
     pd = 0; // from now on, the process shall destroy the PD
 
-    uint32_t parent_return_address = proc_get_interrupt_frame(parent)->eip;
+    u32 parent_return_address = proc_get_interrupt_frame(parent)->eip;
     err = clone_elf_regions(child, parent);
     if (err) goto failed;
 
     err = clone_user_heap(child, parent);
     if (err) goto failed;
     
-    uint32_t user_stack_pointer = proc_get_interrupt_frame(parent)->user_esp;
+    u32 user_stack_pointer = proc_get_interrupt_frame(parent)->user_esp;
     err = clone_user_stack(child, parent);
     if (err) goto failed;
 

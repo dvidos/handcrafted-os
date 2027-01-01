@@ -14,17 +14,17 @@ MODULE("BCUT", LOG_LEVEL_INFO);
 #define TEST_CACHE_CAPACITY 5 // Capacity for tests
 
 typedef struct {
-    uint8_t data[MOCK_BACKEND_DATA_SIZE][TEST_OBJ_SIZE];
+    u8 data[MOCK_BACKEND_DATA_SIZE][TEST_OBJ_SIZE];
     bool loaded[MOCK_BACKEND_DATA_SIZE];
     bool written[MOCK_BACKEND_DATA_SIZE];
     int load_count;
     int write_count;
     // New fields for error injection
-    uint64_t load_fail_key;
-    uint64_t write_fail_key;
+    u64 load_fail_key;
+    u64 write_fail_key;
 } mock_backend_context_t;
 
-static error_t mock_backend_load(uint64_t key, void *obj_data, void *context) {
+static error_t mock_backend_load(u64 key, void *obj_data, void *context) {
     mock_backend_context_t *mock_ctx = (mock_backend_context_t *)context;
     if (key == mock_ctx->load_fail_key) {
         log_error("Mock backend simulating load failure for key %llu", key);
@@ -40,7 +40,7 @@ static error_t mock_backend_load(uint64_t key, void *obj_data, void *context) {
     return OK;
 }
 
-static error_t mock_backend_write(uint64_t key, void *obj_data, void *context) {
+static error_t mock_backend_write(u64 key, void *obj_data, void *context) {
     mock_backend_context_t *mock_ctx = (mock_backend_context_t *)context;
     if (key == mock_ctx->write_fail_key) {
         log_error("Mock backend simulating write failure for key %llu", key);
@@ -62,11 +62,11 @@ static void reset_mock_context(mock_backend_context_t *mock_ctx) {
     // Initialize some dummy data in the backend
     for (int i = 0; i < MOCK_BACKEND_DATA_SIZE; ++i) {
         for (int j = 0; j < TEST_OBJ_SIZE; ++j) {
-            mock_ctx->data[i][j] = (uint8_t)(i + j);
+            mock_ctx->data[i][j] = (u8)(i + j);
         }
     }
-    mock_ctx->load_fail_key = (uint64_t)-1; // No fail by default
-    mock_ctx->write_fail_key = (uint64_t)-1; // No fail by default
+    mock_ctx->load_fail_key = (u64)-1; // No fail by default
+    mock_ctx->write_fail_key = (u64)-1; // No fail by default
 }
 
 // Helper to create a test cache
@@ -113,8 +113,8 @@ static void test_get_load_functionality() {
 
     void *obj_ptr;
     error_t err;
-    uint64_t key1 = 0;
-    uint64_t key2 = 1;
+    u64 key1 = 0;
+    u64 key2 = 1;
 
     // --- Test 1: Cache Miss for key1 ---
     err = cache->ops->get(cache, key1, &obj_ptr);
@@ -123,7 +123,7 @@ static void test_get_load_functionality() {
     ASSERT(mock_ctx.loaded[key1] == true);
     // Verify content
     for (int i = 0; i < TEST_OBJ_SIZE; ++i) {
-        ASSERT(((uint8_t*)obj_ptr)[i] == mock_ctx.data[key1][i]);
+        ASSERT(((u8*)obj_ptr)[i] == mock_ctx.data[key1][i]);
     }
     ASSERT(cache->used_count == 1);
     ASSERT(cache->lru_newest->key == key1); // key1 should be newest
@@ -134,7 +134,7 @@ static void test_get_load_functionality() {
     ASSERT(mock_ctx.load_count == 1); // Should not load again
     // Verify content (should be the same)
     for (int i = 0; i < TEST_OBJ_SIZE; ++i) {
-        ASSERT(((uint8_t*)obj_ptr)[i] == mock_ctx.data[key1][i]);
+        ASSERT(((u8*)obj_ptr)[i] == mock_ctx.data[key1][i]);
     }
     ASSERT(cache->used_count == 1); // Still 1 used item
     ASSERT(cache->lru_newest->key == key1); // key1 should still be newest
@@ -146,7 +146,7 @@ static void test_get_load_functionality() {
     ASSERT(mock_ctx.loaded[key2] == true);
     // Verify content
     for (int i = 0; i < TEST_OBJ_SIZE; ++i) {
-        ASSERT(((uint8_t*)obj_ptr)[i] == mock_ctx.data[key2][i]);
+        ASSERT(((u8*)obj_ptr)[i] == mock_ctx.data[key2][i]);
     }
     ASSERT(cache->used_count == 2);
     ASSERT(cache->lru_newest->key == key2); // key2 should be newest
@@ -171,8 +171,8 @@ static void test_dirty_tracking() {
 
     void *obj_ptr;
     error_t err;
-    uint64_t key = 0;
-    uint8_t test_data[TEST_OBJ_SIZE] = {0xAA, 0xBB, 0xCC, 0xDD};
+    u64 key = 0;
+    u8 test_data[TEST_OBJ_SIZE] = {0xAA, 0xBB, 0xCC, 0xDD};
 
     // --- Test 1: Mark dirty after get ---
     err = cache->ops->get(cache, key, &obj_ptr);
@@ -192,7 +192,7 @@ static void test_dirty_tracking() {
     ASSERT(cache->dirty_count == 1);
 
     // --- Test 2: Write to item ---
-    uint64_t key_write = 1;
+    u64 key_write = 1;
     err = cache->ops->write(cache, key_write, test_data);
     ASSERT(err == OK);
     ASSERT(cache->ops->is_dirty(cache, key_write) == true);
@@ -205,22 +205,22 @@ static void test_dirty_tracking() {
     ASSERT(cache->dirty_count == 2);
 
     // --- Test 3: Fill item ---
-    uint64_t key_fill = 2;
+    u64 key_fill = 2;
     err = cache->ops->fill(cache, key_fill, 0xBE);
     ASSERT(err == OK);
     ASSERT(cache->ops->is_dirty(cache, key_fill) == true);
     ASSERT(cache->dirty_count == 3);
 
     // --- Test 4: Write part to item ---
-    uint64_t key_write_part = 3;
-    uint8_t part_data = 0x12;
+    u64 key_write_part = 3;
+    u8 part_data = 0x12;
     err = cache->ops->write_part(cache, key_write_part, 0, &part_data, 1);
     ASSERT(err == OK);
     ASSERT(cache->ops->is_dirty(cache, key_write_part) == true);
     ASSERT(cache->dirty_count == 4);
 
     // --- Test 5: Fill part of item ---
-    uint64_t key_fill_part = 4;
+    u64 key_fill_part = 4;
     err = cache->ops->fill_part(cache, key_fill_part, 0, 0xEF, 1);
     ASSERT(err == OK);
     ASSERT(cache->ops->is_dirty(cache, key_fill_part) == true);
@@ -241,9 +241,9 @@ static void test_flush_functionality() {
 
     void *obj_ptr;
     error_t err;
-    uint64_t key1 = 0, key2 = 1, key3 = 2;
-    uint8_t test_data_key1[TEST_OBJ_SIZE] = {0x11, 0x22, 0x33, 0x44};
-    uint8_t test_data_key2[TEST_OBJ_SIZE] = {0xAA, 0xBB, 0xCC, 0xDD};
+    u64 key1 = 0, key2 = 1, key3 = 2;
+    u8 test_data_key1[TEST_OBJ_SIZE] = {0x11, 0x22, 0x33, 0x44};
+    u8 test_data_key2[TEST_OBJ_SIZE] = {0xAA, 0xBB, 0xCC, 0xDD};
 
     // --- Test 1: Flush a dirty item ---
     err = cache->ops->get(cache, key1, &obj_ptr);
@@ -278,7 +278,7 @@ static void test_flush_functionality() {
     // Make key1 dirty again
     err = cache->ops->get(cache, key1, &obj_ptr);
     ASSERT(err == OK);
-    ((uint8_t*)obj_ptr)[0] = 0xFF;
+    ((u8*)obj_ptr)[0] = 0xFF;
     err = cache->ops->mark_dirty(cache, key1);
     ASSERT(err == OK);
 
@@ -340,7 +340,7 @@ static void test_lock_unlock_functionality() {
 
     void *obj_ptr;
     error_t err;
-    uint64_t key = 0;
+    u64 key = 0;
 
     // --- Test 1: Get an item, then lock it ---
     err = cache->ops->get(cache, key, &obj_ptr);
@@ -381,7 +381,7 @@ static void test_lock_unlock_functionality() {
     ASSERT(cache->ops->is_locked(cache, key) == false);
 
     // --- Test 6: Lock an item not in cache, then unlock ---
-    uint64_t new_key = 5;
+    u64 new_key = 5;
     ASSERT(cache->ops->is_locked(cache, new_key) == false);
     err = cache->ops->lock(cache, new_key); // This should load it into cache and lock
     ASSERT(err == OK);
@@ -411,7 +411,7 @@ static void test_lru_eviction() {
 
     void *obj_ptr;
     error_t err;
-    uint64_t key0 = 0, key1 = 1, key2 = 2; // Keys for testing
+    u64 key0 = 0, key1 = 1, key2 = 2; // Keys for testing
 
     // --- Test 1: Fill the cache ---
     err = cache->ops->get(cache, key0, &obj_ptr); // LRU: K0
@@ -554,25 +554,25 @@ static void test_error_handling() {
     log_info("Running test_error_handling...");
     mock_backend_context_t mock_ctx;
     reset_mock_context(&mock_ctx);
-    mock_ctx.load_fail_key = (uint64_t)-1; // No fail by default
-    mock_ctx.write_fail_key = (uint64_t)-1; // No fail by default
+    mock_ctx.load_fail_key = (u64)-1; // No fail by default
+    mock_ctx.write_fail_key = (u64)-1; // No fail by default
 
     backed_cache_t *cache = create_test_cache(TEST_CACHE_CAPACITY, &mock_ctx);
     ASSERT(cache != NULL);
 
     void *obj_ptr;
     error_t err;
-    uint64_t key_load_fail = 0;
-    uint64_t key_write_fail = 1;
-    uint64_t key_non_existent = 99;
-    uint8_t dummy_data[TEST_OBJ_SIZE] = {0xDE, 0xAD, 0xBE, 0xEF};
+    u64 key_load_fail = 0;
+    u64 key_write_fail = 1;
+    u64 key_non_existent = 99;
+    u8 dummy_data[TEST_OBJ_SIZE] = {0xDE, 0xAD, 0xBE, 0xEF};
 
     // --- Test 1: Backend load error ---
     mock_ctx.load_fail_key = key_load_fail;
     err = cache->ops->get(cache, key_load_fail, &obj_ptr);
     ASSERT(err == ERR_NOT_FOUND); // Should propagate backend error as NOT_FOUND or similar
     ASSERT(mock_ctx.load_count == 0); // Should not have successfully loaded
-    mock_ctx.load_fail_key = (uint64_t)-1; // Reset for next tests
+    mock_ctx.load_fail_key = (u64)-1; // Reset for next tests
 
     // --- Test 2: Backend write error on flush ---
     err = cache->ops->get(cache, key_write_fail, &obj_ptr);
@@ -586,14 +586,14 @@ static void test_error_handling() {
     ASSERT(err == ERR_IO_ERROR); // Should propagate backend write error
     ASSERT(cache->ops->is_dirty(cache, key_write_fail) == true); // Should still be dirty
     ASSERT(cache->dirty_count == 1);
-    mock_ctx.write_fail_key = (uint64_t)-1; // Reset
+    mock_ctx.write_fail_key = (u64)-1; // Reset
 
     // --- Test 3: Backend write error during eviction (dirty item) ---
     // Fill cache with clean items first
     cache->ops->destroy(cache);
     reset_mock_context(&mock_ctx);
-    mock_ctx.load_fail_key = (uint64_t)-1;
-    mock_ctx.write_fail_key = (uint64_t)-1;
+    mock_ctx.load_fail_key = (u64)-1;
+    mock_ctx.write_fail_key = (u64)-1;
     cache = create_test_cache(2, &mock_ctx); // Small capacity for eviction
     ASSERT(cache != NULL);
 
@@ -611,7 +611,7 @@ static void test_error_handling() {
     mock_ctx.write_fail_key = 0;
     err = cache->ops->get(cache, 2, &obj_ptr); // This should try to evict and write key 0
     ASSERT(err == ERR_IO_ERROR); // Eviction write error
-    mock_ctx.write_fail_key = (uint64_t)-1; // Reset
+    mock_ctx.write_fail_key = (u64)-1; // Reset
 
     // --- Test 4: Operations on non-existent keys (no implicit load) ---
     // Test is_locked
@@ -639,7 +639,7 @@ static void test_error_handling() {
     ASSERT(err == ERR_NOT_FOUND); // Propagates load failure
     err = cache->ops->fill(cache, key_non_existent, 0);
     ASSERT(err == ERR_NOT_FOUND); // Propagates load failure
-    mock_ctx.load_fail_key = (uint64_t)-1;
+    mock_ctx.load_fail_key = (u64)-1;
 
     cache->ops->destroy(cache);
     log_info("test_error_handling PASSED.");

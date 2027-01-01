@@ -118,7 +118,7 @@ void dump_bytes(bool direct, uintptr_t address, int how_many) {
 static void dump_region_contents(log_write_stream_t *stream, process_t *proc, const char *name, mem_region_t *reg) {
     if (reg == NULL || reg->size == 0) return;
 
-    uint8_t buff[64];
+    u8 buff[64];
 
     memset(buff, 0, sizeof(buff));
 

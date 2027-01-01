@@ -38,16 +38,16 @@ MODULE("ELF", LOG_LEVEL_INFO);
 
 
 
-typedef uint32_t elf32_addr;
-typedef uint16_t elf32_half;
-typedef uint32_t elf32_offs;
-typedef int32_t  elf32_sword;
-typedef uint32_t elf32_word;
-typedef uint8_t  elf32_char;
+typedef u32 elf32_addr;
+typedef u16 elf32_half;
+typedef u32 elf32_offs;
+typedef i32  elf32_sword;
+typedef u32 elf32_word;
+typedef u8  elf32_char;
 
 // elf header at the start of a file
 typedef struct {
-    uint8_t  identification[16] ;
+    u8  identification[16] ;
     elf32_half type;       // see ELF_TYPE_x defines
     elf32_half machine;    // see ELF_MACHINE defines
     elf32_word version;    // see ELF_VERSION 
@@ -149,8 +149,8 @@ typedef struct {
     elf32_word st_name;  // name 
     elf32_addr st_value; // value, address, etc
     elf32_word st_size;  // size (e.g. for variables)
-    uint8_t    st_info;  // high nibble: bind type (see STB_x), low nibble: type (see STT_x)
-    uint8_t    st_other; // ignore 
+    u8    st_info;  // high nibble: bind type (see STB_x), low nibble: type (see STT_x)
+    u8    st_other; // ignore 
     elf32_half st_shndx;
 } elf32_symbol_t;
 
@@ -272,8 +272,8 @@ error_t elf_get_loading_information(open_file_t *file, virt_addr_t *virt_addr_st
     if (err < 0) goto exit;
     
     // find loading boundaries
-    uint32_t lowest_virtual_address = UINT32_MAX;
-    uint32_t highest_virtual_address = 0;
+    u32 lowest_virtual_address = UINT32_MAX;
+    u32 highest_virtual_address = 0;
 
     for (int i = 0; i < elf_header->phnum; i++) {
         elf32_program_header_t *program = (elf32_program_header_t *)(prg_headers + (i * elf_header->phentsize));
@@ -281,7 +281,7 @@ error_t elf_get_loading_information(open_file_t *file, virt_addr_t *virt_addr_st
             continue;
         
         lowest_virtual_address = min(lowest_virtual_address, program->p_vaddr);
-        uint32_t program_end_address = program->p_vaddr + program->p_memsz;
+        u32 program_end_address = program->p_vaddr + program->p_memsz;
         highest_virtual_address = max(highest_virtual_address, program_end_address);
     }
 
@@ -343,7 +343,7 @@ error_t elf_load_into_memory(open_file_t *file) {
         log_trace("loading elf segment from file offset 0x%x (%d bytes) into memory addr 0x%x (%d bytes)", 
             program->p_offset, program->p_filesz, program->p_vaddr, program->p_memsz);
         
-        uint8_t *segment_ptr = (uint8_t *)program->p_vaddr;
+        u8 *segment_ptr = (u8 *)program->p_vaddr;
         memset(segment_ptr, 0, program->p_memsz);
 
         err = vfs_seek(file, program->p_offset, SEEK_SET);
@@ -475,7 +475,7 @@ static void dump_elf_program_header(bool title_line, elf32_program_header_t *pro
     }
 }
 
-static void dump_elf_raw_data(open_file_t *file, char *title, uint32_t offset, uint32_t length) {
+static void dump_elf_raw_data(open_file_t *file, char *title, u32 offset, u32 length) {
     int err = vfs_seek(file, (int)offset, SEEK_SET);
     if (err < 0) {
         log_warn("Failed seeking to %u in elf file", offset);

@@ -27,7 +27,7 @@ static int find_empty_service_slot() {
     return -1;
 }
 
-static void set_service_slot(int slot_id, service_id_t sid, pid_t pid, uint32_t flags) {
+static void set_service_slot(int slot_id, service_id_t sid, pid_t pid, u32 flags) {
     registry[slot_id].sid = sid;
     registry[slot_id].pid = pid;
     registry[slot_id].generation = 1;
@@ -40,7 +40,7 @@ static void clear_service_slot(int slot_id) {
 
 // --------------------------------------
 
-error_t svc_register(service_id_t sid, pid_t pid, uint32_t flags) {
+error_t svc_register(service_id_t sid, pid_t pid, u32 flags) {
     error_t err = OK;
     mutex_acquire(&services_lock);
 
@@ -96,7 +96,7 @@ exit:
     return err;
 }
 
-error_t svc_lookup(service_id_t sid, pid_t *out_pid, uint32_t *out_gen) {
+error_t svc_lookup(service_id_t sid, pid_t *out_pid, u32 *out_gen) {
     int slot = find_svc(sid);
     if (slot == -1)
         return ERR_NOT_FOUND;

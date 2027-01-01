@@ -24,7 +24,7 @@ MODULE("VCONS", LOG_LEVEL_INFO);
 
 struct vconsole_data {
     char *title;
-    uint32_t flags;  // see vconsole_flag_t
+    u32 flags;  // see vconsole_flag_t
     char *canonical_buffer;
 
     struct screen {
@@ -37,8 +37,8 @@ struct vconsole_data {
             int col;
             bool visible;
         } cursor;
-        uint8_t color;
-        uint8_t buffer_num;
+        u8 color;
+        u8 buffer_num;
         struct scroll_lines {
             int begin;
             int end; // exclusive
@@ -46,14 +46,14 @@ struct vconsole_data {
     } screen;
 
     struct history {
-        uint16_t *rows_array;
+        u16 *rows_array;
         int max_rows; // array capacity
         int count;    // rows stored
         int head;     // next write position
     } history;
 
     int current_buff_no;
-    uint16_t *buffers[2];
+    u16 *buffers[2];
     int view_offset; // for history?
 
     struct keys {
@@ -86,20 +86,20 @@ static inline void pop_notifications(vconsole_t *vc) {
     notify_modified(vc);
 }
 
-static uint16_t *get_screen_ptr(struct vconsole_data *vd, int row, int col) {
+static u16 *get_screen_ptr(struct vconsole_data *vd, int row, int col) {
     if (row < 0 || row >= vd->screen.size.rows || col < 0 || col >= vd->screen.size.cols)
         return NULL;
     
     return (vd->buffers[vd->current_buff_no] + (row * vd->screen.size.cols + col));
 }
 
-static void history_add_line(vconsole_t *vc, uint16_t *line_data) {
+static void history_add_line(vconsole_t *vc, u16 *line_data) {
     struct vconsole_data *vd = (struct vconsole_data *)vc->data;
-    uint16_t *dest_line_ptr;
+    u16 *dest_line_ptr;
 
     // Calculate the destination in the circular buffer
     dest_line_ptr = vd->history.rows_array + (vd->history.head * vd->screen.size.cols);
-    memcpy(dest_line_ptr, line_data, vd->screen.size.cols * sizeof(uint16_t));
+    memcpy(dest_line_ptr, line_data, vd->screen.size.cols * sizeof(u16));
 
     vd->history.head = (vd->history.head + 1) % vd->history.max_rows;
 
@@ -116,20 +116,20 @@ static void scroll_up(vconsole_t *vc, int count) {
 
     // Save the lines that are about to scroll off the top to history
     for (int i = 0; i < count; i++) {
-        uint16_t *line_to_save = get_screen_ptr(vd, vd->screen.scroll_lines.begin + i, 0);
+        u16 *line_to_save = get_screen_ptr(vd, vd->screen.scroll_lines.begin + i, 0);
         history_add_line(vc, line_to_save);
     }
 
     // move lines up
-    uint16_t *src  = get_screen_ptr(vd, vd->screen.scroll_lines.begin + count, 0);
-    uint16_t *dest = get_screen_ptr(vd, vd->screen.scroll_lines.begin, 0);
-    size_t bytes_to_copy = (vd->screen.scroll_lines.end - vd->screen.scroll_lines.begin - count) * vd->screen.size.cols * sizeof(uint16_t);
+    u16 *src  = get_screen_ptr(vd, vd->screen.scroll_lines.begin + count, 0);
+    u16 *dest = get_screen_ptr(vd, vd->screen.scroll_lines.begin, 0);
+    size_t bytes_to_copy = (vd->screen.scroll_lines.end - vd->screen.scroll_lines.begin - count) * vd->screen.size.cols * sizeof(u16);
     if (bytes_to_copy > 0)
         memcpy(dest, src, bytes_to_copy);
 
     // clear the newly blanked lines at the bottom of the scroll region
-    uint16_t *clear_start = get_screen_ptr(vd, vd->screen.scroll_lines.end - count, 0);
-    uint16_t blank = ' ' | (vd->screen.color << 8);
+    u16 *clear_start = get_screen_ptr(vd, vd->screen.scroll_lines.end - count, 0);
+    u16 blank = ' ' | (vd->screen.color << 8);
     for (int i = 0; i < count * vd->screen.size.cols; i++) {
         clear_start[i] = blank;
     }
@@ -142,15 +142,15 @@ static void shift_left_char(vconsole_t *vc, int row, int col) {
     }
 
     // move things left
-    uint16_t *src  = get_screen_ptr(vd, row, col + 1);
-    uint16_t *dest = get_screen_ptr(vd, row, col);
-    size_t bytes_to_copy = (vd->screen.size.cols - 1 - col) * sizeof(uint16_t);
+    u16 *src  = get_screen_ptr(vd, row, col + 1);
+    u16 *dest = get_screen_ptr(vd, row, col);
+    size_t bytes_to_copy = (vd->screen.size.cols - 1 - col) * sizeof(u16);
     if (bytes_to_copy > 0)
         memcpy(dest, src, bytes_to_copy);
     
     // clear the last character in the line
-    uint16_t *last_char = get_screen_ptr(vd, row, vd->screen.size.cols - 1);
-    uint16_t blank = ' ' | (vd->screen.color << 8);
+    u16 *last_char = get_screen_ptr(vd, row, vd->screen.size.cols - 1);
+    u16 blank = ' ' | (vd->screen.color << 8);
     *last_char = blank;
 }
 
@@ -161,15 +161,15 @@ static void insert_line(vconsole_t *vc, int row) {
     }
     
     // Shift content down from the insert row to the end of the scroll region
-    uint16_t *src =  get_screen_ptr(vd, row + 0, 0);
-    uint16_t *dest = get_screen_ptr(vd, row + 1, 0);
-    size_t bytes_to_copy = (vd->screen.scroll_lines.end - row - 1) * vd->screen.size.cols * sizeof(uint16_t);
+    u16 *src =  get_screen_ptr(vd, row + 0, 0);
+    u16 *dest = get_screen_ptr(vd, row + 1, 0);
+    size_t bytes_to_copy = (vd->screen.scroll_lines.end - row - 1) * vd->screen.size.cols * sizeof(u16);
     if (bytes_to_copy > 0)
         memmove(dest, src, bytes_to_copy); // use memmove for overlapping regions
 
     // Clear the newly inserted blank line
-    uint16_t *clear_start = get_screen_ptr(vd, row, 0);
-    uint16_t blank = ' ' | (vd->screen.color << 8);
+    u16 *clear_start = get_screen_ptr(vd, row, 0);
+    u16 blank = ' ' | (vd->screen.color << 8);
     for (int i = 0; i < vd->screen.size.cols; i++) {
         clear_start[i] = blank;
     }
@@ -180,8 +180,8 @@ static void insert_line(vconsole_t *vc, int row) {
 static void vconsole_clear(vconsole_t *vc) {
     struct vconsole_data *vd = (struct vconsole_data *)vc->data;
     push_notifications(vc);
-    uint16_t blank = ' ' | (vd->screen.color << 8);
-    uint16_t *screen = get_screen_ptr(vd, 0, 0);
+    u16 blank = ' ' | (vd->screen.color << 8);
+    u16 *screen = get_screen_ptr(vd, 0, 0);
     for (int i = 0; i < vd->screen.size.rows * vd->screen.size.cols; i++) {
         screen[i] = blank;
     }
@@ -193,7 +193,7 @@ static void vconsole_clear(vconsole_t *vc) {
 static void vconsole_putc(vconsole_t *vc, char c) {
     push_notifications(vc);
     struct vconsole_data *vd = (struct vconsole_data *)vc->data;
-    uint16_t *screen_mem;
+    u16 *screen_mem;
 
     // Reset view_offset to 0 when new output arrives
     vd->view_offset = 0;
@@ -469,12 +469,12 @@ static void vconsole_set_size(vconsole_t *vc, int rows, int cols) {
     notify_modified(vc);
 }
 
-static void vconsole_set_text_attr(vconsole_t *vc, uint8_t color) {
+static void vconsole_set_text_attr(vconsole_t *vc, u8 color) {
     struct vconsole_data *vd = (struct vconsole_data *)vc->data;
     vd->screen.color = color;
 }
 
-static void vconsole_get_text_attr(vconsole_t *vc, uint8_t *color) {
+static void vconsole_get_text_attr(vconsole_t *vc, u8 *color) {
     struct vconsole_data *vd = (struct vconsole_data *)vc->data;
     if (color) *color = vd->screen.color;
 }
@@ -567,7 +567,7 @@ static void vconsole_enqueue_key(vconsole_t *vc, key_event_t *event) {
     vd->keys.length++;
 }
 
-static uint16_t *vconsole_get_history_line(vconsole_t *vc, int index) {
+static u16 *vconsole_get_history_line(vconsole_t *vc, int index) {
     struct vconsole_data *vd = (struct vconsole_data *)vc->data;
     if (index < 0 || index >= vd->history.count) {
         return NULL; // Invalid index
@@ -677,15 +677,15 @@ vconsole_t *create_vconsole(int rows, int cols, console_buffer_modified_func *on
 
     // Initialize history buffer (circular array of lines)
     vd->history.max_rows = vd->screen.size.rows * 2; // Store two full screens of history
-    // Each line in history stores characters with attributes (uint16_t)
-    vd->history.rows_array = kmalloc(vd->history.max_rows * vd->screen.size.cols * sizeof(uint16_t));
+    // Each line in history stores characters with attributes (u16)
+    vd->history.rows_array = kmalloc(vd->history.max_rows * vd->screen.size.cols * sizeof(u16));
     if (!vd->history.rows_array) {
         kfree(vd->canonical_buffer);
         kfree(vc);
         kfree(vd);
         return NULL;
     }
-    memset(vd->history.rows_array, 0, vd->history.max_rows * vd->screen.size.cols * sizeof(uint16_t));
+    memset(vd->history.rows_array, 0, vd->history.max_rows * vd->screen.size.cols * sizeof(u16));
     vd->history.count = 0; // No history lines stored yet
     vd->history.head = 0;  // Next write position in the circular buffer
 
@@ -731,16 +731,16 @@ vconsole_t *create_vconsole(int rows, int cols, console_buffer_modified_func *on
     return vc;
 }
 
-uint8_t vconsole_fg_color(uint8_t color, enum text_color fg, bool bright) {
+u8 vconsole_fg_color(u8 color, enum text_color fg, bool bright) {
     return (color & 0xF0) | (fg & 0x0F) | (bright ? 0x08 : 0x00);
 }
 
-uint8_t vconsole_bg_color(uint8_t color, enum text_color bg) {
+u8 vconsole_bg_color(u8 color, enum text_color bg) {
     return (color & 0x0F) | ((bg & 0x07) << 4);
 }
 
-uint8_t vconsole_color(enum text_color fg, enum text_color bg, bool bright, bool blink) {
-    uint8_t attr = 0;
+u8 vconsole_color(enum text_color fg, enum text_color bg, bool bright, bool blink) {
+    u8 attr = 0;
     attr = (fg & 0x0F);
     if (bright) attr |= 0x08;
     attr |= ((bg & 0x07) << 4);
