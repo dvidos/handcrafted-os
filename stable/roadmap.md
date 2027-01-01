@@ -4,29 +4,14 @@
 
 ## Immediate next steps
 
-* Start GUI work.
-  * ~~Make /bin/init smart to understand text mode vs graphics mode.~~
-  * ~~Use shared memory (shm_create/open/close)~~
-  * ~~Service Registry to discover the graphics server pid~~
-    * ~~proc_svc() functions.~~
-    * ~~expose them via libc~~
-  * ~~IPC for the control plane~~
-    * ~~functions already exist, expose ipc_xxx() from libc~~
-  * ~~Shared memory for the data plane~~
-    * ~~proc_shm() functions, shm_id per process, translated from the sending pid to the receiving.~~
-    * ~~expose them via libc~~
-  * ~~Protocol to bring things together~~
-    * ~~gserver registers itself, mallocs the main buffer that will use for fast bliting.~~
-    * ~~gdemo grabs the pid and sends a message to server: MSG_SURFACE_CREATE~~
-    * the ~~server creates and maps shm buffer, replies the shm_id to client.~~
-    * ~~gdemo receives shm_id, maps to its own virtual address space~~
-    * ~~At some point, gdemo draws on the buffer, calls gserver:MSG_SURFACE_COMMIT with full dirty rect~~
-    * ~~gserver validates, blits into the buffer, then onto framebuffer, and replies.~~
-    * upon exiting, gdemo notifies server MSG_SURFACE_DESTROY, unmaps the shared memory, destroys own id
-    * gserver unmaps and destroys client's surface / shared memory.
-    * on exit, gserver and unregisters the service (though this is not happening...)
+* Implement 2-3 graphical apps?
+  * Perhaps a calendar, a clock
+  * Use this as opportunity to make libgfx / libgui more complete
+  * Improve graphics with 9-tiles, window borders, shadows, menus etc
+
+
+* Refactor proc into a table with vtable and defined dependencies
 * Improve trap handlers (page error, GPF, interrupt trap etc)
-* See if int3 in user process can trigger VSCode breakpoint in the trap handler.
 * Use /bin/init as opportunity:
   * Create a parsing.c for parsing text (lines, tokens, line comments etc)
   * Create a list.c for dynamic ArrayLists
@@ -34,6 +19,7 @@
 * Fix the error (improve the proc <--> vmm integration)
   * `1.443 PG_ALLOC  page_allocator.c:213 WARN   Asked to release a memory with an already free page, addr=0x2bf9000, num_pages=1`
 * Improve dyntable, maybe rename, convert all static arrays into dynamic ones.
+* Refactor graphics, tons of opportunities: improve memcpy32, improve ctx push/pop, etc.
 
 
 
@@ -48,6 +34,7 @@
   * ~~IPC~~
   * ~~Shareable physical memory pages~~
 * Make VFS vtable driven, with dependencies
+* Many Graphical UIs (including NextSTEP & MacOS) are here: http://toastytech.com/guis/indexapple.html
 
 
 Two prongs:
@@ -58,23 +45,17 @@ Two prongs:
 The former is more fun...
 
 
-## idea
-
-Maybe make interfaces within the kernel? Things that code can depend on?
-An output stream, or a logger, or a memory allocator, etc.
-
-
 
 ## still missing
 
-* IPC
+* ~~IPC~~
 * signals & handling them
 * soft links on filesystem
 * devfs
 
 Then the following efforts are possible
 
-* Graphics environment (user-land compositor, IPC, shared mem)
+* ~~Graphics environment (user-land compositor, IPC, shared mem)~~
 * VT100-emulator, and pty devices, in order to create console windows.
 * Porting of a small shell like `sash`, or `dash` if we prefer more posix
 * Porting of a small C compiler, such as `tcc` which can create ELF executables
@@ -98,7 +79,6 @@ Target set of commands:
 * kill, reboot (through init)
 * man (!!!)
 
-
 ## far future, possible library with
 
 * high level programming functionalities (entities, persistence, events)
@@ -111,6 +91,11 @@ Target set of commands:
 
 ## completed
 
+* ~~GUI foundation~~
+  * ~~Physical pages sharing~~
+  * ~~IPC for communicating with gui server~~
+  * ~~Graphics primitives~~
+  * ~~Fonts and text rendering~~
 * ~~Lots of debugging functionality, until we connected vscode debugger~~
 * ~~Make the sfs_tool to generate image~~
 * ~~Make and verify: fork(), execve(), spawn(), wait(), waitpid(), _exit(), elf loader, syscalls~~
